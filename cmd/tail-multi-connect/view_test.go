@@ -41,6 +41,22 @@ func TestWindowActions(t *testing.T) {
 	if c.selected != a.ID {
 		t.Fatal("sidebar selection")
 	}
+	click(800, 42)
+	if c.modal != "rename" || c.name.Text() != a.Name {
+		t.Fatal("rename dialog")
+	}
+	c.name.SetText("  ")
+	click(610, 390)
+	if c.formError == "" || c.config.Accounts[0] != a {
+		t.Fatal("empty rename")
+	}
+	c.name.SetText("  Work  ")
+	click(610, 390)
+	saved, err := account.Load(c.root)
+	a.Name = "Work"
+	if err != nil || len(saved.Accounts) != 1 || saved.Accounts[0] != a || c.selected != a.ID || c.modal != "" {
+		t.Fatal("rename persistence", saved, err)
+	}
 	click(843, 42)
 	if c.modal != "remove" {
 		t.Fatal("missing remove confirmation", c.modal)

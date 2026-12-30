@@ -274,7 +274,26 @@ func (c *client) selectAccount(id string) {
 	c.key = widget.Editor{}
 	c.window.Invalidate()
 }
-func (c *client) add() error {
+func (c *client) saveAccount(idx int) error {
+	name := strings.TrimSpace(c.name.Text())
+	for i, old := range c.config.Accounts {
+		if i != idx && strings.EqualFold(name, old.Name) {
+			return errors.New("Choose a unique account name")
+		}
+	}
+	next := c.config
+	next.Accounts = slices.Clone(next.Accounts)
+	if idx >= 0 {
+		next.Accounts[idx].Name = name
+		if err := next.Accounts[idx].Validate(); err != nil {
+			return err
+		}
+		if !c.save(next) {
+			return errors.New("Could not save account")
+		}
+		c.toast("Account renamed")
+		return nil
+	}
 	server := ""
 	if c.custom {
 		server = strings.TrimSpace(c.server.Text())
@@ -282,17 +301,11 @@ func (c *client) add() error {
 			return errors.New("Enter your Headscale server URL")
 		}
 	}
-	a, err := account.New(c.name.Text(), server)
+	a, err := account.New(name, server)
 	if err != nil {
 		return err
 	}
-	for _, old := range c.config.Accounts {
-		if strings.EqualFold(a.Name, old.Name) {
-			return errors.New("Choose a unique account name")
-		}
-	}
-	next := c.config
-	next.Accounts = append(slices.Clone(next.Accounts), a)
+	next.Accounts = append(next.Accounts, a)
 	if !c.save(next) {
 		return errors.New("Could not save account")
 	}

@@ -41,6 +41,7 @@ func iconOf(b []byte) *widget.Icon {
 }
 
 var glyph = map[string]*widget.Icon{
+	"rename": iconOf(icons.EditorModeEdit),
 	"system": iconOf(icons.HardwareDesktopWindows), "dark": iconOf(icons.ImageBrightness3), "light": iconOf(icons.ImageBrightness5),
 	"add": iconOf(icons.ContentAdd), "all": iconOf(icons.DeviceStorage), "search": iconOf(icons.ActionSearch), "more": iconOf(icons.NavigationMoreHoriz),
 	"copy": iconOf(icons.ContentContentCopy), "remove": iconOf(icons.ActionDelete), "phone": iconOf(icons.HardwareSmartphone), "brand": iconOf(icons.ActionSettingsEthernet),

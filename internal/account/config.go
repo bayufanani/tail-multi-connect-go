@@ -29,7 +29,7 @@ func New(name, server string) (Account, error) {
 	var id [16]byte
 	rand.Read(id[:])
 	a := Account{ID: hex.EncodeToString(id[:]), Name: strings.TrimSpace(name), ControlURL: strings.TrimSpace(server), Enabled: true}
-	if err := a.validate(); err != nil {
+	if err := a.Validate(); err != nil {
 		return Account{}, err
 	}
 	a.ControlURL = strings.TrimRight(a.ControlURL, "/")
@@ -38,9 +38,15 @@ func New(name, server string) (Account, error) {
 
 var validID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
-func (a Account) validate() error {
-	if !validID.MatchString(a.ID) || strings.TrimSpace(a.Name) == "" || len(a.Name) > 80 {
-		return errors.New("Invalid account ID or name")
+func (a Account) Validate() error {
+	if !validID.MatchString(a.ID) {
+		return errors.New("Invalid account ID")
+	}
+	if strings.TrimSpace(a.Name) == "" {
+		return errors.New("Enter an account name")
+	}
+	if len(a.Name) > 80 {
+		return errors.New("Account name is too long")
 	}
 	if a.ControlURL != "" {
 		u, err := url.Parse(a.ControlURL)
@@ -70,7 +76,7 @@ func Load(root string) (Config, error) {
 	}
 	seen := map[string]bool{}
 	for _, a := range c.Accounts {
-		if err := a.validate(); err != nil {
+		if err := a.Validate(); err != nil {
 			return c, err
 		}
 		if seen[a.ID] {

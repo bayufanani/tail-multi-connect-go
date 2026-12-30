@@ -206,12 +206,19 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 			} else if s.State == "Error" {
 				label = "Retry"
 			}
-			if c.btn(g, "toggle"+a.ID, label, "", w-202, 24, 108, c.active, c.accent) {
+			if c.btn(g, "toggle"+a.ID, label, "", w-247, 24, 108, c.active, c.accent) {
 				if label == "Retry" {
 					c.open(g, "retry")
 				} else {
 					c.toggle(i, "")
 				}
+			}
+			if c.btn(g, "rename", "Rename account", "rename", w-130, 24, 36, c.side, c.fg) {
+				c.name = widget.Editor{SingleLine: true}
+				c.name.SetText(a.Name)
+				c.name.SetCaret(c.name.Len(), 0)
+				c.open(g, "rename")
+				g.Execute(key.FocusCmd{Tag: &c.name})
 			}
 			if c.btn(g, "delete", "Remove account", "remove", w-85, 24, 36, c.side, c.danger) {
 				c.open(g, "remove")
@@ -228,7 +235,7 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 	}
 	limit := w - 52
 	if c.selected != "" {
-		limit = w - 212
+		limit = w - 257
 	}
 	c.label(g, 0, 18, limit, 40, 26, heading, c.fg, true)
 	c.label(g, 0, 57, limit, 26, 13, sub, c.muted, false)

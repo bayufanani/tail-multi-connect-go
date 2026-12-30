@@ -26,7 +26,7 @@ func (c *client) dialog(g C, w, h int) {
 		shade = ink{}
 	case "remove":
 		height = 206
-	case "retry":
+	case "retry", "rename":
 		height = 235
 	}
 	if c.modal == "add" && c.custom {
@@ -98,9 +98,16 @@ func (c *client) form(g C, w, h int) {
 		c.label(g, 24, 92, w-48, 27, 14, "This deletes the saved login on this PC.", c.muted, false)
 	case "retry":
 		heading = "Reconnect"
+	case "rename":
+		heading, action = "Rename account", "Save"
 	case "add":
+		idx = -1
+	}
+	if c.modal == "add" || c.modal == "rename" {
 		c.label(g, 24, 68, w-48, 22, 13, "Account name", c.muted, true)
 		c.field(g, 24, 96, w-48, &c.name, "Personal, office, homelab…", false)
+	}
+	if c.modal == "add" {
 		for i, text := range []string{"Tailscale", "Custom server"} {
 			b, f := c.side, c.muted
 			if c.custom == (i == 1) {
@@ -116,12 +123,12 @@ func (c *client) form(g C, w, h int) {
 		}
 	}
 	c.label(g, 24, 17, w-48, 40, 21, heading, c.fg, true)
-	if c.modal != "remove" {
+	if c.modal == "add" || c.modal == "retry" {
 		c.key.Mask = '•'
 		c.label(g, 24, h-174, w-48, 24, 13, "Auth key  ·  leave blank for browser login", c.muted, true)
 		c.field(g, 24, h-145, w-48, &c.key, "Optional auth key or pre-auth key", false)
-		c.label(g, 24, h-100, w-48, 30, 13, c.formError, c.danger, false)
 	}
+	c.label(g, 24, h-96, w-48, 30, 13, c.formError, c.danger, false)
 	if c.btn(g, "cancel", "Cancel", "", w-244, h-58, 98, c.side, c.fg) {
 		c.closeModal(g)
 		return
@@ -132,8 +139,8 @@ func (c *client) form(g C, w, h int) {
 			c.remove(idx)
 		case "retry":
 			c.toggle(idx, strings.TrimSpace(c.key.Text()))
-		case "add":
-			if err := c.add(); err != nil {
+		case "add", "rename":
+			if err := c.saveAccount(idx); err != nil {
 				c.formError = err.Error()
 				g.Execute(op.InvalidateCmd{})
 				return
