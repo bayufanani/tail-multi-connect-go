@@ -69,6 +69,14 @@ func (a Account) Connect(root, key string, refresh func()) *Session {
 	return s
 }
 
+// tsnet sets the default Wintun GUID to the one used by the official Windows client.
+func adapterGUID(id string) (windows.GUID, error) {
+	if !validID.MatchString(id) {
+		return windows.GUID{}, errors.New("invalid account ID")
+	}
+	return windows.GUIDFromString(fmt.Sprintf("{%s-%s-%s-%s-%s}", id[:8], id[8:12], id[12:16], id[16:20], id[20:]))
+}
+
 func (a Account) run(ctx context.Context, root, key string, update func(Status)) error {
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Run Tail Multi Connect as administrator to use Wintun.")
@@ -81,7 +89,11 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 		return fmt.Errorf("Install wintun.dll beside the executable: %w", err)
 	}
 	defer windows.FreeLibrary(dll)
-	dev, err := tun.CreateTUN("TMC-"+a.ID[:12], 1280)
+	guid, err := adapterGUID(a.ID)
+	if err != nil {
+		return err
+	}
+	dev, err := tun.CreateTUNWithRequestedGUID("TMC-"+a.ID[:12], &guid, 1280)
 	if err != nil {
 		return fmt.Errorf("Wintun: %w", err)
 	}
