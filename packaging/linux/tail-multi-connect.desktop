@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tail Multi Connect
+Exec=AppRun
+Icon=tray
+Terminal=false
+Categories=Network;
