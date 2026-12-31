@@ -2,6 +2,16 @@
 
 [Rencana dan syarat perilaku](PLAN.md) · Centang setelah terverifikasi. Catat versi OS, arsitektur, desktop/resolver, commit, hasil dan hambatan pada tugas terkait. Buat commit lokal per fitur yang selesai diuji.
 
+## Bukti pengujian lokal — 31 Desember 2026
+
+- **V1, C1–C5:** baseline Windows amd64 dan hasil refactor lulus vet, tes dan build. Paket arm64 juga berhasil dibangun. Commit `a6b198e`, `a2f8ab6`. Belum ada upgrade instalasi Windows aktif, login ulang atau akses VPN riil.
+- **V2, L5–L6:** `824d8d2`, `da01dcf`. Ubuntu 24.04 amd64 di WSLg: GUI berjalan sebagai pengguna biasa, aktivasi kedua lewat D-Bus berhasil dengan FUSE dan mode ekstraksi. WSLg tidak menyediakan tray. Belum memverifikasi interaksi desktop penuh, autostart nyata atau prompt sudo.
+- **V3, L3:** `2738552`, `bc08c86`. Dalam namespace terpisah, dua TUN dan dua server kontrol lokal melayani TCP IPv4/IPv6 ke peer yang tepat. Sesi kedua bertahan setelah sesi pertama ditutup. Tes konflik rute memakai tabel simulasi. Koeksistensi dengan klien resmi dan perubahan peer langsung belum diuji.
+- **V4, L4:** `2738552`. `resolvectl` pada D-Bus dan systemd-resolved privat berhasil me-resolve nama pendek dan FQDN setelah restart resolver. Saat resolver tidak tersedia, alamat IP tetap terpasang dan listener dibersihkan. Nama ganda diuji di unit test. Browser, perubahan jaringan dan domain publik masih perlu diuji.
+- **L1–L2:** `a2f8ab6`. UID terverifikasi, service palsu ditolak sebelum data dikirim, profil symlink ditolak. Di namespace terisolasi, klien biasa berhasil mengakses service dari paket, pengaturan bertahan setelah restart, SIGTERM menutup socket. Boot systemd nyata belum diuji.
+- **R1–R5:** `da01dcf`. Build dan tes lokal Linux amd64 berhasil. Unit lulus `systemd-analyze verify`; instalasi, rollback dan uninstall diuji di filesystem terisolasi dengan simulasi systemctl dan pengelolaan grup. Service arm64 hanya dikompilasi silang. Workflow GitHub Actions belum dijalankan.
+- **macOS:** belum tersedia mesin Apple dan SDK macOS. Uji kompilasi Darwin arm64 tanpa CGO gagal: integrasi utun, routing dan DNS Darwin belum tersedia, dan tray memerlukan CGO. Validasi V2–V4 pada Mac tetap menjadi prasyarat M1–M5.
+
 ## 1. Validasi teknis
 
 - [ ] **V1** Catat baseline Windows: tes, build, pemulihan login setelah restart, akses IP dan nama pendek dua akun.
@@ -11,15 +21,15 @@
 
 ## 2. Kode bersama dan regresi Windows (setelah V1)
 
-- [ ] **C1** Pisahkan `CreateEvent`, aktivasi jendela dan `tray.ico` dari `cmd/tail-multi-connect/main.go`. Pertahankan mutasi GUI di event loop melalui `post` dan invalidasi.
-- [ ] **C2** Pisahkan lifecycle sesi dan pemetaan peer dari `connection_windows.go`, perencanaan rute dari `routes_windows.go`, serta rekaman dan jawaban DNS dari `dns_windows.go`. Pindahkan tes logika murni agar berjalan lintas OS.
-- [ ] **C3** Keluarkan tipe pesan dan pembacaan/penulisan pesan dari `pipe_windows.go`. Uji pesan rusak, terpotong dan melebihi 16 MiB. Pertahankan verifikasi identitas Named Pipe.
-- [ ] **C4** Pisahkan validasi SID saat `restore` di `manager.go` dan migrasi AppData lama dari alur bersama. Uji direktori tidak valid, batas 128 akun per pengguna, restore beberapa profil dan Quit per pengguna.
+- [x] **C1** Pisahkan `CreateEvent`, aktivasi jendela dan `tray.ico` dari `cmd/tail-multi-connect/main.go`. Pertahankan mutasi GUI di event loop melalui `post` dan invalidasi.
+- [x] **C2** Pisahkan lifecycle sesi dan pemetaan peer dari `connection_windows.go`, perencanaan rute dari `routes_windows.go`, serta rekaman dan jawaban DNS dari `dns_windows.go`. Pindahkan tes logika murni agar berjalan lintas OS.
+- [x] **C3** Keluarkan tipe pesan dan pembacaan/penulisan pesan dari `pipe_windows.go`. Uji pesan rusak, terpotong dan melebihi 16 MiB. Pertahankan verifikasi identitas Named Pipe.
+- [x] **C4** Pisahkan validasi SID saat `restore` di `manager.go` dan migrasi AppData lama dari alur bersama. Uji direktori tidak valid, batas 128 akun per pengguna, restore beberapa profil dan Quit per pengguna.
 - [ ] **C5** Jalankan `go fmt ./...`, `go vet ./...`, `go test ./...` dan `.\build.ps1` di Windows. Bandingkan dengan V1, termasuk upgrade tanpa kehilangan login. Jalankan tes bersama di Linux dan macOS.
 
 ## 3. Linux (setelah C1–C5 dan validasi Linux)
 
-- [ ] **L1** Buat socket lokal di direktori yang dikendalikan service. Verifikasi kedua ujung dengan `SO_PEERCRED`, batasi pengguna yang diizinkan, pisahkan data privat per UID dan tolak symlink. Uji klien tidak sah dan server palsu.
+- [x] **L1** Buat socket lokal di direktori yang dikendalikan service. Verifikasi kedua ujung dengan `SO_PEERCRED`, batasi pengguna yang diizinkan, pisahkan data privat per UID dan tolak symlink. Uji klien tidak sah dan server palsu.
 - [ ] **L2** Tambahkan unit systemd, lokasi data persisten, restore saat boot dan shutdown saat SIGTERM. Uji restart tanpa GUI dan pemulihan setelah service terhenti mendadak.
 - [ ] **L3** Buat TUN per akun dan terapkan rute `/32` dan `/128` via netlink. Uji perubahan peer, konflik dengan Tailscale resmi, rollback saat gagal dan disconnect satu akun.
 - [ ] **L4** Hubungkan resolver lokal ke systemd-resolved per interface. Ulangi V4, uji perubahan peer, restart resolver dan kondisi resolved tidak tersedia.

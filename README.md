@@ -1,6 +1,6 @@
 # Tail Multi Connect
 
-[Rencana lintas platform](docs/cross-platform/PLAN.md) · [Checklist implementasi](docs/cross-platform/TASKS.md)
+[Linux AppImage (eksperimental)](docs/cross-platform/LINUX.md) · [Rencana lintas platform](docs/cross-platform/PLAN.md) · [Checklist implementasi](docs/cross-platform/TASKS.md)
 
 Klien Windows amd64 dan arm64 untuk memakai beberapa akun Tailscale dan Headscale bersamaan. `TailMultiConnect.exe` adalah GUI Gio untuk pengguna biasa. `TailMultiConnectService.exe` berjalan sebagai **LocalSystem** dengan nama service `TailMultiConnect` dan startup **Automatic**. Service memiliki sesi tsnet, Wintun, rute, DNS, serta state. Setiap koneksi aktif memakai satu server dan satu adapter.
 

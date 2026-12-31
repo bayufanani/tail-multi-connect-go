@@ -1,6 +1,6 @@
 # Rencana lintas platform
 
-Status: **usulan**. Windows menjadi acuan perilaku. Dukungan Linux dan macOS belum terverifikasi. Lihat [checklist implementasi](TASKS.md).
+Status: **[AppImage Linux eksperimental](LINUX.md)**. Windows menjadi acuan perilaku. macOS menunggu validasi pada perangkat Apple. Lihat [checklist implementasi](TASKS.md).
 
 ## Urutan dan hasil yang dituju
 
