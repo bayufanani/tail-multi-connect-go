@@ -54,10 +54,10 @@ func main() {
 	c.th = material.NewTheme()
 	c.trayLabels = map[string]string{}
 	c.window.Option(app.Title(title), app.Size(1010, 680), app.MinSize(780, 565))
-	systray.Run(func() {
+	c.runDesktop(func() {
 		systray.SetIcon(icon)
 		systray.SetTooltip(title)
-		systray.SetOnClick(func(systray.IMenu) { c.show() })
+		c.trayClick()
 		systray.AddMenuItem("Open "+title, "").Click(c.show)
 		c.releaseItem = systray.AddMenuItem("GitHub Releases", "")
 		c.releaseItem.Click(func() {
@@ -80,7 +80,7 @@ func main() {
 		c.setStartup("query")
 		c.loop()
 		systray.Quit()
-	}, func() {})
+	})
 }
 func (c *client) show()          { raiseWindow(c.window) }
 func (c *client) post(fn func()) { c.tasks <- fn; c.window.Invalidate() }

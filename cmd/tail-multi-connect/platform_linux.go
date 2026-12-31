@@ -2,34 +2,17 @@ package main
 
 import (
 	"context"
-	_ "embed"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"gioui.org/app"
-	"gioui.org/io/system"
 	"github.com/godbus/dbus/v5"
-	"tail-multi-connect-go/internal/ipc"
 )
 
-//go:embed tray.png
-var icon []byte
-
-const startupLabel = "Start at login"
 const unavailable = "Service unavailable. Check the Tail Multi Connect service and group membership."
-
-func legacy() (*ipc.Legacy, error) { return nil, errors.New("Legacy import is Windows-only") }
-func alert(err error)              { fmt.Fprintln(os.Stderr, err) }
-
-type nativeWindow struct{}
-
-func (nativeWindow) observe(any)        {}
-func (nativeWindow) hide(w *app.Window) { w.Option(app.Minimized.Option()) }
 
 func singleInstance(show func()) (func(), error) {
 	if os.Geteuid() == 0 {
@@ -95,11 +78,7 @@ func startup(action string) (bool, error) {
 	}
 	path := filepath.Join(root, "autostart", "tail-multi-connect.desktop")
 	if action == "off" {
-		err := os.Remove(path)
-		if errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
-		return false, err
+		return updateStartup(action, path, "")
 	}
 	exe := os.Getenv("APPIMAGE")
 	if exe == "" {
@@ -114,33 +93,5 @@ func startup(action string) (bool, error) {
 	// Desktop entries unescape string values before parsing the Exec arguments.
 	escaped := strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(exe)
 	entry := "[Desktop Entry]\nType=Application\nName=" + title + "\nExec=\"" + escaped + "\"\n"
-	if action == "query" {
-		b, err := os.ReadFile(path)
-		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
-		}
-		return string(b) == entry, err
-	}
-	if action != "on" {
-		return false, errors.New("Invalid startup option")
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return false, err
-	}
-	f, err := os.CreateTemp(dir, ".tmc-*")
-	if err != nil {
-		return false, err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.WriteString(entry)
-	if e := f.Close(); err == nil {
-		err = e
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	return err == nil, err
+	return updateStartup(action, path, entry)
 }
-
-func raiseWindow(w *app.Window) { w.Option(app.Windowed.Option()); w.Perform(system.ActionRaise) }
