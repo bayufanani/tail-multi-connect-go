@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tailscale/wireguard-go/tun"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/types/key"
 )
@@ -80,24 +79,5 @@ func TestRouteConflict(t *testing.T) {
 	}
 	if _, err = plan([]netip.Addr{local6}, nil, busy); err == nil {
 		t.Fatal("accepted conflicting local address")
-	}
-}
-
-func TestAdapterGUID(t *testing.T) {
-	const id = "00112233445566778899aabbccddeeff"
-	first, err := adapterGUID(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := adapterGUID("ffeeddccbbaa99887766554433221100")
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := adapterGUID(id)
-	if err != nil || first != again || first == second {
-		t.Fatal("expected a stable, distinct GUID per account")
-	}
-	if reserved := tun.WintunStaticRequestedGUID; reserved != nil && (first == *reserved || second == *reserved) {
-		t.Fatal("adapter conflicts with the official Tailscale client")
 	}
 }

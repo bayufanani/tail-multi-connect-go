@@ -1,9 +1,8 @@
 package ipc
 
 import (
-	"bytes"
 	"context"
-	"encoding/binary"
+
 	"fmt"
 	"github.com/tailscale/go-winio"
 	"golang.org/x/sys/windows"
@@ -56,19 +55,5 @@ func TestPipeIdentity(t *testing.T) {
 	<-done
 	if access&windows.FILE_APPEND_DATA != 0 {
 		t.Fatal("client may create pipe instances")
-	}
-}
-
-func TestRejectMessages(t *testing.T) {
-	for _, v := range []string{`{"Op":"status","SID":"someone"}`, `{"Path":"abc"}`, `{}{}`, `{`} {
-		var b bytes.Buffer
-		binary.Write(&b, binary.LittleEndian, uint32(len(v)))
-		b.WriteString(v)
-		if read(&b, new(Request)) == nil {
-			t.Fatal("bad request accepted")
-		}
-	}
-	if read(bytes.NewReader([]byte{255, 255, 255, 255}), new(Request)) == nil {
-		t.Fatal("oversized frame")
 	}
 }

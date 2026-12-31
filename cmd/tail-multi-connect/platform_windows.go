@@ -1,7 +1,9 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
+	"gioui.org/app"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,3 +86,37 @@ func serviceStopped() bool {
 	var status windows.SERVICE_STATUS
 	return windows.QueryServiceStatus(h, &status) == nil && status.CurrentState == windows.SERVICE_STOPPED
 }
+
+const startupLabel = "Start with Windows"
+
+//go:embed tray.ico
+var icon []byte
+
+func singleInstance(show func()) (func(), error) {
+	event, err := windows.CreateEvent(nil, 0, 0, wide(`Local\TailMultiConnect.Show`))
+	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+		defer windows.CloseHandle(event)
+		return nil, windows.SetEvent(event)
+	}
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		for {
+			if _, err := windows.WaitForSingleObject(event, windows.INFINITE); err != nil {
+				return
+			}
+			show()
+		}
+	}()
+	return func() { windows.CloseHandle(event) }, nil
+}
+
+type nativeWindow uintptr
+
+func (h *nativeWindow) observe(e any) {
+	if v, ok := e.(app.Win32ViewEvent); ok {
+		*h = nativeWindow(v.HWND)
+	}
+}
+func (h nativeWindow) hide(_ *app.Window) { hide(uintptr(h)) }

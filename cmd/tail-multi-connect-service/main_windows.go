@@ -102,3 +102,8 @@ loop:
 		}
 	}
 }
+
+func validUser(name string) bool {
+	sid, err := windows.StringToSid(name)
+	return err == nil && sid.String() == name
+}

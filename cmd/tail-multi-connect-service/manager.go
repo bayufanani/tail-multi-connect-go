@@ -9,7 +9,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"golang.org/x/sys/windows"
 	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
 )
@@ -28,7 +27,7 @@ type user struct {
 	connect  func(account.Account, string, string, func()) *account.Session
 }
 
-// Restore only canonical SID directories from the service-owned data folder.
+// Restore only canonical user directories from the service-owned data folder.
 func (m *manager) restore() error {
 	entries, err := os.ReadDir(m.root)
 	if err != nil {
@@ -38,8 +37,7 @@ func (m *manager) restore() error {
 		if !entry.IsDir() {
 			continue
 		}
-		sid, err := windows.StringToSid(entry.Name())
-		if err != nil || sid.String() != entry.Name() {
+		if !validUser(entry.Name()) {
 			continue
 		}
 		// A broken profile must not prevent other users from connecting.
@@ -48,9 +46,9 @@ func (m *manager) restore() error {
 	return nil
 }
 
-// IPC requests use the impersonation token. IDs are scoped to that SID.
-func (m *manager) dispatch(sid string, q ipc.Request) ipc.Reply {
-	v, _ := m.users.LoadOrStore(sid, &user{root: filepath.Join(m.root, sid), connect: account.Account.Connect})
+// Scope account IDs to the OS-authenticated user.
+func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
+	v, _ := m.users.LoadOrStore(userID, &user{root: filepath.Join(m.root, userID), connect: account.Account.Connect})
 	u := v.(*user)
 	u.Lock()
 	defer u.Unlock()

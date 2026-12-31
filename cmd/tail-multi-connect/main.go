@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	_ "embed"
+
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -15,16 +15,12 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"github.com/energye/systray"
-	"golang.org/x/sys/windows"
 
 	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
 )
 
 const title = "Tail Multi Connect"
-
-//go:embed tray.ico
-var icon []byte
 
 type client struct {
 	window      *app.Window
@@ -45,18 +41,16 @@ type client struct {
 }
 
 func main() {
-	event, err := windows.CreateEvent(nil, 0, 0, wide(`Local\TailMultiConnect.Show`))
-	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		windows.SetEvent(event)
-		windows.CloseHandle(event)
-		return
-	}
+	c := &client{window: new(app.Window), requests: make(chan ipc.Request, 16), tasks: make(chan func(), 32), trayRows: map[string]*systray.MenuItem{}}
+	closeInstance, err := singleInstance(c.show)
 	if err != nil {
 		alert(err)
 		return
 	}
-	defer windows.CloseHandle(event)
-	c := &client{window: new(app.Window), requests: make(chan ipc.Request, 16), tasks: make(chan func(), 32), trayRows: map[string]*systray.MenuItem{}}
+	if closeInstance == nil {
+		return
+	}
+	defer closeInstance()
 	c.config.Theme = "system"
 	c.th = material.NewTheme()
 	c.trayLabels = map[string]string{}
@@ -72,7 +66,7 @@ func main() {
 				alert(err)
 			}
 		})
-		c.startupItem = systray.AddMenuItemCheckbox("Start with Windows", "", false)
+		c.startupItem = systray.AddMenuItemCheckbox(startupLabel, "", false)
 		c.startupItem.Click(func() {
 			c.post(func() {
 				if c.startupItem.Checked() {
@@ -85,14 +79,6 @@ func main() {
 		systray.AddMenuItem("Quit", "").Click(func() { c.post(func() { c.send(ipc.Request{Op: "disconnectAll"}) }) })
 		systray.AddSeparator()
 		c.setStartup("query")
-		go func() {
-			for {
-				if _, err := windows.WaitForSingleObject(event, windows.INFINITE); err != nil {
-					return
-				}
-				c.show()
-			}
-		}()
 		c.loop()
 		systray.Quit()
 	}, func() {})
@@ -147,20 +133,20 @@ func (c *client) loop() {
 	}()
 	go c.watch(ctx, ipc.Call)
 	var ops op.Ops
-	var hwnd uintptr
+	var native nativeWindow
 	for {
 		e := c.window.Event()
 		for len(c.tasks) > 0 {
 			(<-c.tasks)()
 		}
 		c.syncTray()
+		native.observe(e)
 		switch e := e.(type) {
-		case app.Win32ViewEvent:
-			hwnd = e.HWND
+
 		case *app.ClosingEvent:
 			if !c.quitting.Load() {
 				e.Abort()
-				hide(hwnd)
+				native.hide(c.window)
 			}
 		case app.DestroyEvent:
 
