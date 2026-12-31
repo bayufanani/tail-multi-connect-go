@@ -7,23 +7,27 @@ import (
 	"errors"
 	"io"
 	"net"
-	"tail-multi-connect-go/internal/account"
+	"tail-multi-connect-go/internal/profile"
 	"time"
 )
 
 const MaxSize = 16 << 20
+
+// Status requests use ID to opt into conditional replies with older strict JSON decoders.
+const StatusPrefix = "status:"
 
 type Request struct {
 	Op, ID, Name, Server, Key, Theme string
 	Legacy                           *Legacy `json:",omitempty"`
 }
 type Legacy struct {
-	Config account.Config
+	Config profile.Config
 	State  map[string][]byte
 }
 type Reply struct {
-	Config       account.Config
-	Status       map[string]account.Status
+	Revision     string `json:",omitempty"`
+	Config       profile.Config
+	Status       map[string]profile.Status
 	Added, Error string
 	NeedImport   bool
 	Update       string `json:",omitempty"`

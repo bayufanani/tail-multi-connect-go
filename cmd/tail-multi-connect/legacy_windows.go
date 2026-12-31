@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 )
 
 const unavailable = "Service unavailable. Run install.ps1 or start TailMultiConnect."
@@ -17,7 +17,7 @@ func legacy() (*ipc.Legacy, error) {
 		return nil, err
 	}
 	root = filepath.Join(root, "TailMultiConnect")
-	cfg, err := account.Load(root)
+	cfg, err := profile.Load(root)
 	if err != nil {
 		return nil, err
 	}

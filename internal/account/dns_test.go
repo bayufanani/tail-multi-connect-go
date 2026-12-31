@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"tail-multi-connect-go/internal/profile"
 	"testing"
 	"time"
 )
@@ -40,13 +41,13 @@ func TestShortNames(t *testing.T) {
 			}
 		}
 	}
-	first := Device{Name: "TERASPULSA-1", DNS: "nas-1.one.ts.net", IPv4: "100.64.0.1", IPv6: "fd7a:115c:a1e0::1"}
-	second := Device{Name: "backup", DNS: "backup.two.ts.net", IPv4: "100.64.0.2", IPv6: first.IPv6}
+	first := profile.Device{Name: "TERASPULSA-1", DNS: "nas-1.one.ts.net", IPv4: "100.64.0.1", IPv6: "fd7a:115c:a1e0::1"}
+	second := profile.Device{Name: "backup", DNS: "backup.two.ts.net", IPv4: "100.64.0.2", IPv6: first.IPv6}
 	routes := map[netip.Addr]bool{netip.MustParseAddr(first.IPv4): true, netip.MustParseAddr(first.IPv6): true}
 	other := map[netip.Addr]bool{netip.MustParseAddr(second.IPv4): true}
 	d := shortDNS{sessions: map[string]records{
-		"one": peerRecords([]Device{first}, routes, "one.ts.net"),
-		"two": peerRecords([]Device{second}, other, "two.ts.net"),
+		"one": peerRecords([]profile.Device{first}, routes, "one.ts.net"),
+		"two": peerRecords([]profile.Device{second}, other, "two.ts.net"),
 	}}
 	d.publish()
 	go d.serve(conn)
@@ -55,7 +56,7 @@ func TestShortNames(t *testing.T) {
 	check("backup", second.IPv4)
 	second.Name = "teraspulsa-1"
 	second.DNS = ""
-	d.sessions["two"] = peerRecords([]Device{second}, other, "two.ts.net")
+	d.sessions["two"] = peerRecords([]profile.Device{second}, other, "two.ts.net")
 	d.publish()
 	check("backup")
 	check("teraspulsa-1")
@@ -69,7 +70,7 @@ func TestShortNames(t *testing.T) {
 
 func TestShortNameValidation(t *testing.T) {
 	for _, name := range []string{"localhost", "WPAD", "bad.name", "-bad", "bad-", "foo bar", "*", ""} {
-		if len(peerRecords([]Device{{Name: name}}, nil, "")) != 0 {
+		if len(peerRecords([]profile.Device{{Name: name}}, nil, "")) != 0 {
 			t.Fatal(name)
 		}
 	}

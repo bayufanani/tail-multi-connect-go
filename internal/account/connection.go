@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"tail-multi-connect-go/internal/profile"
 
 	"net/netip"
 	"net/url"
@@ -17,26 +18,15 @@ import (
 	"tailscale.com/tsnet"
 )
 
-type Device struct {
-	Name, DNS, IPv4, IPv6, OS         string
-	Online, Conflict, Duplicate, Self bool
-}
-
-type Status struct {
-	Active                      bool
-	State, Message, Login, User string
-	Devices                     []Device
-}
-
 type Session struct {
 	mu     sync.Mutex
-	status Status
+	status profile.Status
 	cancel context.CancelFunc
 	Done   chan struct{}
 }
 
-func (s *Session) Status() Status { s.mu.Lock(); defer s.mu.Unlock(); return s.status }
-func (s *Session) Stop()          { s.cancel() }
+func (s *Session) Status() profile.Status { s.mu.Lock(); defer s.mu.Unlock(); return s.status }
+func (s *Session) Stop()                  { s.cancel() }
 func (s *Session) Finished() bool {
 	select {
 	case <-s.Done:
@@ -46,19 +36,19 @@ func (s *Session) Finished() bool {
 	}
 }
 
-func (a Account) Connect(root, key string, refresh func()) *Session {
-	return StartSession(key, refresh, func(ctx context.Context, update func(Status)) error { return a.run(ctx, root, key, update) })
+func Connect(a profile.Account, root, key string, refresh func()) *Session {
+	return StartSession(key, refresh, func(ctx context.Context, update func(profile.Status)) error { return run(ctx, a, root, key, update) })
 }
 
-func StartSession(key string, refresh func(), run func(context.Context, func(Status)) error) *Session {
+func StartSession(key string, refresh func(), run func(context.Context, func(profile.Status)) error) *Session {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Session{cancel: cancel, Done: make(chan struct{}), status: Status{State: "Connecting"}}
-	update := func(st Status) { s.mu.Lock(); s.status = st; s.mu.Unlock(); refresh() }
+	s := &Session{cancel: cancel, Done: make(chan struct{}), status: profile.Status{State: "Connecting"}}
+	update := func(st profile.Status) { s.mu.Lock(); s.status = st; s.mu.Unlock(); refresh() }
 	go func() {
 		err := run(ctx, update)
-		st := Status{State: "Disconnected"}
+		st := profile.Status{State: "Disconnected"}
 		if err != nil && (ctx.Err() == nil || errors.Is(err, errDNSPolicy)) {
-			st = Status{State: "Error", Message: err.Error()}
+			st = profile.Status{State: "Error", Message: err.Error()}
 			if key != "" {
 				st.Message = strings.ReplaceAll(st.Message, key, "[redacted]")
 			}
@@ -71,8 +61,8 @@ func StartSession(key string, refresh func(), run func(context.Context, func(Sta
 	return s
 }
 
-func (a Account) run(ctx context.Context, root, key string, update func(Status)) (runErr error) {
-	if !validID.MatchString(a.ID) {
+func run(ctx context.Context, a profile.Account, root, key string, update func(profile.Status)) (runErr error) {
+	if !profile.ValidID(a.ID) {
 		return errors.New("invalid account ID")
 	}
 	if err := os.MkdirAll(a.Dir(root), 0700); err != nil {
@@ -157,8 +147,8 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 	}
 }
 
-func (a *adapter) sync(st *ipnstate.Status) (Status, error) {
-	out := Status{State: st.BackendState}
+func (a *adapter) sync(st *ipnstate.Status) (profile.Status, error) {
+	out := profile.Status{State: st.BackendState}
 	if st.BackendState != "Running" {
 		if len(a.local) > 0 {
 			if _, err := a.apply(nil, nil); err != nil {
@@ -194,10 +184,10 @@ func (a *adapter) sync(st *ipnstate.Status) (Status, error) {
 	return out, nil
 }
 
-func devices(st *ipnstate.Status, blocked map[netip.Addr]bool) []Device {
-	result := make([]Device, 0, len(st.Peer)+1)
+func devices(st *ipnstate.Status, blocked map[netip.Addr]bool) []profile.Device {
+	result := make([]profile.Device, 0, len(st.Peer)+1)
 	add := func(p *ipnstate.PeerStatus) {
-		d := Device{Name: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), OS: p.OS, Online: p.Online, Self: p == st.Self}
+		d := profile.Device{Name: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), OS: p.OS, Online: p.Online, Self: p == st.Self}
 		if d.Name == "" {
 			d.Name = d.DNS
 		}
@@ -217,7 +207,7 @@ func devices(st *ipnstate.Status, blocked map[netip.Addr]bool) []Device {
 	for _, p := range st.Peer {
 		add(p)
 	}
-	slices.SortFunc(result, func(a, b Device) int {
+	slices.SortFunc(result, func(a, b profile.Device) int {
 		if a.Online != b.Online {
 			if a.Online {
 				return -1

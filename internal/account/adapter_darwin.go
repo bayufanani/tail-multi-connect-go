@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"tail-multi-connect-go/internal/profile"
+
 	"github.com/tailscale/wireguard-go/tun"
 	"golang.org/x/net/route"
 )
@@ -22,7 +24,7 @@ type adapter struct {
 }
 
 func openAdapter(id string) (tun.Device, *adapter, func(), error) {
-	if !validID.MatchString(id) {
+	if !profile.ValidID(id) {
 		return nil, nil, nil, errors.New("invalid account ID")
 	}
 	dev, err := tun.CreateTUN("utun", 1280)
