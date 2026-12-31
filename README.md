@@ -36,7 +36,13 @@ $env:GOARCH='arm64'
 .\build.ps1 -Installer -OutputDirectory bin\arm64
 ```
 
-Ambil `TailMultiConnect-Setup-*.exe` dari direktori keluaran yang dicetak. Jangan kirim seluruh folder `bin`. Untuk rilis baru, ubah `Version` di `installer.iss`.
+Ambil `TailMultiConnect-Setup-*.exe` dari direktori keluaran yang dicetak. Jangan kirim seluruh folder `bin`.
+
+### Versi dan GitHub Actions
+
+Ubah `ReleaseVersion` di `installer.iss` secara manual saat menyiapkan rilis (misalnya `1.0.1` atau `1.1.0`). Build lokal menggunakan versi ini.
+
+Setiap pull request ke `main` dan push ke `main` (termasuk hasil merge) menjalankan `go vet`, `go test`, lalu membuat installer x64 dan ARM64. Workflow **Windows installer** menambahkan `github.run_number` sebagai angka keempat lewat `TMC_BUILD_NUMBER`, misalnya `1.0.0.42`. Menjalankan ulang run yang sama mempertahankan nomornya. Unduh kedua installer di **Actions → Windows installer → Artifacts**. Workflow tidak membuat commit, tag, atau GitHub Release.
 
 ## Build dan instalasi manual
 

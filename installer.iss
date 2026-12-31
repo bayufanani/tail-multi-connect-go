@@ -1,5 +1,10 @@
 #define AppName "Tail Multi Connect"
-#define Version "1.0.0"
+#define ReleaseVersion "1.0.0"
+#if GetEnv("TMC_BUILD_NUMBER") != ""
+  #define Version ReleaseVersion + "." + GetEnv("TMC_BUILD_NUMBER")
+#else
+  #define Version ReleaseVersion
+#endif
 #define Icon "cmd\tail-multi-connect\tray.ico"
 #if Arch == "amd64"
   #define Platform "x64"
