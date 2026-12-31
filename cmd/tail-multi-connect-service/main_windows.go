@@ -59,7 +59,7 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, out chan<-
 			}
 		}
 	}()
-	current := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	current := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPreShutdown}
 	out <- current
 	var code uint32
 loop:
@@ -67,7 +67,7 @@ loop:
 		select {
 		case r := <-requests:
 			switch r.Cmd {
-			case svc.Stop, svc.Shutdown:
+			case svc.Stop, svc.Shutdown, svc.PreShutdown:
 				break loop
 			case svc.Interrogate:
 				out <- current

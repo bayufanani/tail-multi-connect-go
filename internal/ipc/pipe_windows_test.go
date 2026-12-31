@@ -39,6 +39,16 @@ func TestPipeIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := windows.SecurityDescriptorFromString(ACL); err != nil {
+		t.Fatal(err)
+	}
+	sd, err := windows.GetSecurityInfo(handle(c), windows.SE_KERNEL_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owner, _, err := sd.Owner(); err != nil || owner == nil {
+		t.Fatal("pipe owner unavailable", err)
+	}
 	r, err := exchange(c, Request{Op: "status"})
 	if err != nil || r.Added != user.User.Sid.String() || r.Error != "status" {
 		t.Fatal("client identity mismatch", err)

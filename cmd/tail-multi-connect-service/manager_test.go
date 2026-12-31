@@ -143,3 +143,29 @@ func TestIdentityMigration(t *testing.T) {
 		t.Fatal("changed node identity")
 	}
 }
+
+func TestShutdownWaitsForCleanup(t *testing.T) {
+	m := manager{root: t.TempDir()}
+	released := make(chan struct{})
+	cancelled := make(chan struct{})
+	s := account.StartSession("", func() {}, func(ctx context.Context, _ func(account.Status)) error {
+		<-ctx.Done()
+		close(cancelled)
+		<-released
+		return nil
+	})
+	m.users.Store("S-1-5-21-1", &user{sessions: map[string]*account.Session{"one": s}})
+	done := make(chan struct{})
+	go func() { m.close(); close(done) }()
+	<-cancelled
+	select {
+	case <-done:
+		t.Fatal("returned before cleanup")
+	default:
+	}
+	close(released)
+	<-done
+	if !s.Finished() {
+		t.Fatal("session still active")
+	}
+}
