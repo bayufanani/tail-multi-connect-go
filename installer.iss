@@ -1,5 +1,5 @@
 #define AppName "Tail Multi Connect"
-#define ReleaseVersion "1.2.0"
+#define ReleaseVersion "1.2.1"
 #if GetEnv("TMC_BUILD_NUMBER") != ""
   #define Version ReleaseVersion + "." + GetEnv("TMC_BUILD_NUMBER")
 #else
