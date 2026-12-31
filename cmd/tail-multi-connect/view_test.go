@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"gioui.org/app"
 	"gioui.org/f32"
 	"gioui.org/io/input"
@@ -10,12 +12,13 @@ import (
 	"gioui.org/widget/material"
 	"image"
 	"tail-multi-connect-go/internal/account"
+	"tail-multi-connect-go/internal/ipc"
 	"testing"
 	"time"
 )
 
 func TestWindowActions(t *testing.T) {
-	c := client{root: t.TempDir(), window: new(app.Window)}
+	c := client{requests: make(chan ipc.Request, 1), window: new(app.Window)}
 	c.th = material.NewTheme()
 	a, err := account.New("Office", "")
 	if err != nil {
@@ -52,10 +55,13 @@ func TestWindowActions(t *testing.T) {
 	}
 	c.name.SetText("  Work  ")
 	click(610, 390)
-	saved, err := account.Load(c.root)
-	a.Name = "Work"
-	if err != nil || len(saved.Accounts) != 1 || saved.Accounts[0] != a || c.selected != a.ID || c.modal != "" {
-		t.Fatal("rename persistence", saved, err)
+	select {
+	case q := <-c.requests:
+		if q.Op != "rename" || q.ID != a.ID || q.Name != "Work" || c.modal != "" {
+			t.Fatal("rename request")
+		}
+	default:
+		t.Fatal("missing rename")
 	}
 	click(843, 42)
 	if c.modal != "remove" {
@@ -66,9 +72,13 @@ func TestWindowActions(t *testing.T) {
 		t.Fatal("cancel removal")
 	}
 	click(892, 41)
-	got, err := account.Load(c.root)
-	if err != nil || got.Theme != "dark" {
-		t.Fatal("theme", err, got.Theme)
+	select {
+	case q := <-c.requests:
+		if q.Op != "theme" || q.Theme != "dark" {
+			t.Fatal("theme")
+		}
+	default:
+		t.Fatal("missing theme")
 	}
 	click(88, 582)
 	if c.modal != "add" {
@@ -99,5 +109,43 @@ func TestWindowActions(t *testing.T) {
 	click(765, 372)
 	if c.modal != "" || c.notice != "Device Name copied" {
 		t.Fatal("copy device name", c.modal, c.notice)
+	}
+}
+
+func TestServiceReconnect(t *testing.T) {
+	c := &client{window: new(app.Window), requests: make(chan ipc.Request, 1), tasks: make(chan func(), 4)}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		calls := 0
+		c.watch(ctx, func(q ipc.Request) (ipc.Reply, error) {
+			calls++
+			switch calls {
+			case 1:
+				return ipc.Reply{Config: account.Config{Theme: "dark"}}, nil
+			case 2:
+				return ipc.Reply{}, errors.New("stopped")
+			default:
+				return ipc.Reply{Config: account.Config{Theme: "light"}, Status: map[string]account.Status{"a": {Active: true, State: "Connected"}}}, nil
+			}
+		})
+	}()
+	for i := range 3 {
+		select {
+		case fn := <-c.tasks:
+			fn()
+		case <-time.After(4 * time.Second):
+			t.Fatal("no service update")
+		}
+		if i == 1 && c.problem == "" {
+			t.Fatal("missing offline warning")
+		}
+	}
+	cancel()
+	<-done
+	if c.problem != "" || c.config.Theme != "light" || !c.status("a").Active {
+		t.Fatal("status not restored")
 	}
 }

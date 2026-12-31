@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"tail-multi-connect-go/internal/ipc"
 	"time"
 
 	"gioui.org/io/key"
@@ -90,7 +91,9 @@ func (c *client) draw(g C) {
 	if c.modal != "" {
 		c.dialog(g, w, h)
 	}
-	if c.notice != "" {
+	if c.problem != "" {
+		c.label(g, sideWidth+28, h-55, w-sideWidth-56, 40, 13, c.problem, c.danger, true)
+	} else if c.notice != "" {
 		age := g.Now.Sub(c.notified)
 		if age >= 4*time.Second {
 			c.notice = ""
@@ -174,9 +177,7 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 	if c.btn(g, "theme", "Theme: "+mode, mode, w-36, 24, 36, c.side, c.fg) {
 		next := c.config
 		next.Theme = map[string]string{"system": "dark", "dark": "light", "light": "system"}[mode]
-		if c.save(next) {
-			c.toast("Theme: " + next.Theme)
-		}
+		c.send(ipc.Request{Op: "theme", Theme: next.Theme})
 	}
 	heading, sub := "All devices", fmt.Sprintf("%d of %d accounts connected", connected, len(states))
 	y := 100
@@ -200,8 +201,7 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 				y += 25
 			}
 			label := "Connect"
-			session := c.sessions[a.ID]
-			if session != nil && !session.Finished() {
+			if s.Active {
 				label = "Disconnect"
 			} else if s.State == "Error" {
 				label = "Retry"
@@ -313,7 +313,7 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 				symbol(g, 27, 19, 20, ic, c.muted)
 				c.label(g, 60, 7, w-237, 23, 14, d.Name, c.fg, true)
 				desc, col := d.DNS, c.muted
-				if duplicate := d.NameConflict(); duplicate && d.Conflict {
+				if duplicate := d.Duplicate; duplicate && d.Conflict {
 					desc, col = "Duplicate device name and address conflict", c.danger
 				} else if duplicate {
 					desc, col = "Duplicate device name — use IP", c.danger

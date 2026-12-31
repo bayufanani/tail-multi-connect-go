@@ -3,10 +3,8 @@ package main
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -33,46 +31,56 @@ func systemDark() bool {
 	return err == nil && n == 0
 }
 
-// Task Scheduler runs the installed executable at interactive logon, never a development build.
+// The installer migrates the old elevated task. This menu only updates HKCU.
 func startup(action string) (bool, error) {
-	exe, err := os.Executable()
+	const name = "TailMultiConnect"
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		return false, err
 	}
-	if action == "on" {
+	defer k.Close()
+	switch action {
+	case "on":
+		exe, err := os.Executable()
+		if err != nil {
+			return false, err
+		}
 		dir, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 		if err != nil {
 			return false, err
 		}
-		if !strings.EqualFold(filepath.Dir(exe), filepath.Join(dir, "Tail Multi Connect")) {
-			return false, errors.New(`Install in Program Files\Tail Multi Connect before enabling startup.`)
+		if !strings.EqualFold(exe, filepath.Join(dir, "Tail Multi Connect", "TailMultiConnect.exe")) {
+			return false, errors.New("Install the app in Program Files before enabling startup.")
 		}
-	}
-	sys, err := windows.GetSystemDirectory()
-	if err != nil {
+		err = k.SetStringValue(name, `"`+exe+`"`)
+		return err == nil, err
+	case "off":
+		err = k.DeleteValue(name)
+		if errors.Is(err, registry.ErrNotExist) {
+			err = nil
+		}
 		return false, err
+	default:
+		_, _, err = k.GetStringValue(name)
+		if errors.Is(err, registry.ErrNotExist) {
+			return false, nil
+		}
+		return err == nil, err
 	}
-	const script = `
- $ErrorActionPreference='Stop'
- $user=[Security.Principal.WindowsIdentity]::GetCurrent()
- $name='Tail Multi Connect - '+$user.User.Value
- if ($env:TMC_ACTION -eq 'on') {
-   $a=New-ScheduledTaskAction -Execute $env:TMC_EXE
-   $t=New-ScheduledTaskTrigger -AtLogOn -User $user.Name
-   $p=New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Highest
-   $s=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([timespan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-   Register-ScheduledTask -TaskName $name -Trigger $t -Action $a -Principal $p -Settings $s -Force | Out-Null
- } elseif ($env:TMC_ACTION -eq 'off') {
-   Unregister-ScheduledTask -TaskName $name -Confirm:$false
- }
- if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { 'on' }
- `
-	c := exec.Command(filepath.Join(sys, `WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", script)
-	c.Env = append(os.Environ(), "TMC_ACTION="+action, "TMC_EXE="+exe)
-	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	out, err := c.Output()
+}
+
+// If the service has already completed shutdown there is nothing left to drain.
+func serviceStopped() bool {
+	scm, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
-		return false, errors.New("Task Scheduler failed. Run the installed app as administrator.")
+		return false
 	}
-	return strings.TrimSpace(string(out)) == "on", nil
+	defer windows.CloseServiceHandle(scm)
+	h, err := windows.OpenService(scm, wide("TailMultiConnect"), windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST)
+	}
+	defer windows.CloseServiceHandle(h)
+	var status windows.SERVICE_STATUS
+	return windows.QueryServiceStatus(h, &status) == nil && status.CurrentState == windows.SERVICE_STOPPED
 }

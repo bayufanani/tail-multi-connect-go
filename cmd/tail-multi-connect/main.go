@@ -4,11 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +18,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"tail-multi-connect-go/internal/account"
+	"tail-multi-connect-go/internal/ipc"
 )
 
 const title = "Tail Multi Connect"
@@ -31,12 +28,13 @@ var icon []byte
 
 type client struct {
 	window      *app.Window
-	root        string
+	problem     string
+	exiting     bool
+	requests    chan ipc.Request
 	config      account.Config
-	sessions    map[string]*account.Session
+	states      map[string]account.Status
 	tasks       chan func()
 	quitting    atomic.Bool
-	removals    sync.WaitGroup
 	startupItem *systray.MenuItem
 	startupBusy bool
 	trayLabels  map[string]string
@@ -45,9 +43,6 @@ type client struct {
 }
 
 func main() {
-	for _, k := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CONTROL_URL", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE", "TSNET_FORCE_LOGIN"} {
-		os.Unsetenv(k)
-	}
 	event, err := windows.CreateEvent(nil, 0, 0, wide(`Local\TailMultiConnect.Show`))
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		windows.SetEvent(event)
@@ -59,17 +54,8 @@ func main() {
 		return
 	}
 	defer windows.CloseHandle(event)
-	root, err := os.UserConfigDir()
-	if err != nil {
-		alert(err)
-		return
-	}
-	c := &client{window: new(app.Window), root: filepath.Join(root, "TailMultiConnect"), sessions: map[string]*account.Session{}, tasks: make(chan func(), 32), trayRows: map[string]*systray.MenuItem{}}
-	c.config, err = account.Load(c.root)
-	if err != nil {
-		alert(err)
-		return
-	}
+	c := &client{window: new(app.Window), requests: make(chan ipc.Request, 16), tasks: make(chan func(), 32), trayRows: map[string]*systray.MenuItem{}}
+	c.config.Theme = "system"
 	c.th = material.NewTheme()
 	c.trayLabels = map[string]string{}
 	c.window.Option(app.Title(title), app.Size(1010, 680), app.MinSize(780, 565))
@@ -88,7 +74,7 @@ func main() {
 				}
 			})
 		})
-		systray.AddMenuItem("Quit", "").Click(func() { c.quitting.Store(true); c.window.Perform(system.ActionClose) })
+		systray.AddMenuItem("Quit", "").Click(func() { c.post(func() { c.send(ipc.Request{Op: "disconnectAll"}) }) })
 		systray.AddSeparator()
 		c.setStartup("query")
 		go func() {
@@ -151,11 +137,7 @@ func (c *client) loop() {
 			}
 		}
 	}()
-	for _, a := range c.config.Accounts {
-		if a.Enabled {
-			c.connect(a, "")
-		}
-	}
+	go c.watch(ctx, ipc.Call)
 	var ops op.Ops
 	var hwnd uintptr
 	for {
@@ -173,13 +155,7 @@ func (c *client) loop() {
 				hide(hwnd)
 			}
 		case app.DestroyEvent:
-			for _, s := range c.sessions {
-				s.Stop()
-			}
-			for _, s := range c.sessions {
-				<-s.Done
-			}
-			c.removals.Wait()
+
 			if e.Err != nil {
 				alert(e.Err)
 			}
@@ -207,65 +183,6 @@ func (c *client) syncTray() {
 	}
 }
 
-func (c *client) status(id string) account.Status {
-	if s := c.sessions[id]; s != nil {
-		return s.Status()
-	}
-	return account.Status{State: "Disconnected"}
-}
-func (c *client) save(next account.Config) bool {
-	if err := next.Save(c.root); err != nil {
-		c.toast(err.Error())
-		return false
-	}
-	c.config = next
-	c.window.Invalidate()
-	return true
-}
-func (c *client) connect(a account.Account, key string) {
-	c.sessions[a.ID] = a.Connect(c.root, key, c.window.Invalidate)
-}
-func (c *client) toggle(i int, key string) {
-	next := c.config
-	next.Accounts = slices.Clone(next.Accounts)
-	a := &next.Accounts[i]
-	s := c.sessions[a.ID]
-	a.Enabled = s == nil || s.Finished()
-	if !c.save(next) {
-		return
-	}
-	if a.Enabled {
-		c.connect(*a, key)
-	} else {
-		s.Stop()
-	}
-}
-func (c *client) remove(i int) {
-	next := c.config
-	a := next.Accounts[i]
-	next.Accounts = slices.Delete(slices.Clone(next.Accounts), i, i+1)
-	if !c.save(next) {
-		return
-	}
-	s := c.sessions[a.ID]
-	delete(c.sessions, a.ID)
-	if row := c.trayRows[a.ID]; row != nil {
-		row.Hide()
-		delete(c.trayRows, a.ID)
-		delete(c.trayLabels, a.ID)
-	}
-	c.selectAccount("")
-	c.removals.Go(func() {
-		if s != nil {
-			s.Stop()
-			<-s.Done
-		}
-		if err := os.RemoveAll(a.Dir(c.root)); err != nil {
-			c.post(func() { c.toast(err.Error()) })
-		}
-	})
-}
-
 func (c *client) selectAccount(id string) {
 	c.selected = id
 	c.search.SetText("")
@@ -281,17 +198,13 @@ func (c *client) saveAccount(idx int) error {
 			return errors.New("Choose a unique account name")
 		}
 	}
-	next := c.config
-	next.Accounts = slices.Clone(next.Accounts)
 	if idx >= 0 {
-		next.Accounts[idx].Name = name
-		if err := next.Accounts[idx].Validate(); err != nil {
+		a := c.config.Accounts[idx]
+		a.Name = name
+		if err := a.Validate(); err != nil {
 			return err
 		}
-		if !c.save(next) {
-			return errors.New("Could not save account")
-		}
-		c.toast("Account renamed")
+		c.send(ipc.Request{Op: "rename", ID: a.ID, Name: name})
 		return nil
 	}
 	server := ""
@@ -305,11 +218,6 @@ func (c *client) saveAccount(idx int) error {
 	if err != nil {
 		return err
 	}
-	next.Accounts = append(next.Accounts, a)
-	if !c.save(next) {
-		return errors.New("Could not save account")
-	}
-	c.connect(a, strings.TrimSpace(c.key.Text()))
-	c.selectAccount(a.ID)
+	c.send(ipc.Request{Op: "add", Name: a.Name, Server: a.ControlURL, Key: strings.TrimSpace(c.key.Text())})
 	return nil
 }

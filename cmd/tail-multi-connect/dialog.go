@@ -8,6 +8,7 @@ import (
 	"gioui.org/widget"
 	"io"
 	"strings"
+	"tail-multi-connect-go/internal/ipc"
 )
 
 func (c *client) closeModal(g C) {
@@ -137,7 +138,7 @@ func (c *client) form(g C, w, h int) {
 	if c.btn(g, "confirm"+action, action, "", w-134, h-58, 110, bg, light.bg) {
 		switch c.modal {
 		case "remove":
-			c.remove(idx)
+			c.send(ipc.Request{Op: "remove", ID: c.config.Accounts[idx].ID})
 		case "retry":
 			c.toggle(idx, strings.TrimSpace(c.key.Text()))
 		case "add", "rename":
