@@ -14,6 +14,16 @@ Untuk memperbarui, jalankan installer baru. Untuk menghapus, pilih **Quit** lalu
 
 ### Membuat installer
 
+Ikon EXE berasal dari `cmd/tail-multi-connect/tray.ico`. Jika ikon diganti, buat ulang kedua resource sebelum build dan sertakan file `.syso` dalam commit:
+
+```powershell
+cd cmd\tail-multi-connect
+foreach ($arch in 'amd64','arm64') {
+    go run github.com/akavel/rsrc@v0.10.2 -arch $arch -ico tray.ico -o "icon_windows_$arch.syso"
+}
+cd ..\..
+```
+
 Gunakan Inno Setup 6.5 atau lebih baru (ISCC.exe di lokasi standar atau PATH). Jalankan di PowerShell terpisah untuk setiap arsitektur:
 
 ```powershell
