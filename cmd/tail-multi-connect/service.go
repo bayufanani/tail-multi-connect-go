@@ -125,6 +125,15 @@ func (c *client) apply(r ipc.Reply) {
 	c.problem = ""
 	c.config = r.Config
 	c.states = r.Status
+	if c.update != r.Update {
+		c.update = r.Update
+		label := "GitHub Releases"
+		if c.update != "" {
+			label = "Update available: " + c.update
+			c.toast(label + " • Open tray menu")
+		}
+		c.releaseItem.SetTitle(label)
+	}
 	contains := func(id string) bool {
 		return slices.ContainsFunc(c.config.Accounts, func(a account.Account) bool { return a.ID == id })
 	}

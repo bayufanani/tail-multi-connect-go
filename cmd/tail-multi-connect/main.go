@@ -36,6 +36,8 @@ type client struct {
 	tasks       chan func()
 	quitting    atomic.Bool
 	startupItem *systray.MenuItem
+	releaseItem *systray.MenuItem
+	update      string
 	startupBusy bool
 	trayLabels  map[string]string
 	trayRows    map[string]*systray.MenuItem
@@ -64,6 +66,12 @@ func main() {
 		systray.SetTooltip(title)
 		systray.SetOnClick(func(systray.IMenu) { c.show() })
 		systray.AddMenuItem("Open "+title, "").Click(c.show)
+		c.releaseItem = systray.AddMenuItem("GitHub Releases", "")
+		c.releaseItem.Click(func() {
+			if err := openBrowser("https://github.com/bayufanani/tail-multi-connect-go/releases/latest"); err != nil {
+				alert(err)
+			}
+		})
 		c.startupItem = systray.AddMenuItemCheckbox("Start with Windows", "", false)
 		c.startupItem.Click(func() {
 			c.post(func() {

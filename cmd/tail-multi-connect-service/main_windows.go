@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sync"
@@ -65,6 +66,8 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, out chan<-
 	}()
 	current := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPreShutdown}
 	out <- current
+	ctx, cancel := context.WithCancel(context.Background())
+	go m.watchUpdates(ctx)
 	var code uint32
 loop:
 	for {
@@ -81,6 +84,7 @@ loop:
 			break loop
 		}
 	}
+	cancel()
 	pending := svc.Status{State: svc.StopPending, WaitHint: 30000}
 	out <- pending
 	listener.Close()

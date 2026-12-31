@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/sys/windows"
 	"tail-multi-connect-go/internal/account"
@@ -14,8 +15,9 @@ import (
 )
 
 type manager struct {
-	root  string
-	users sync.Map
+	root   string
+	users  sync.Map
+	update atomic.Value
 }
 
 type user struct {
@@ -83,6 +85,7 @@ func (m *manager) dispatch(sid string, q ipc.Request) ipc.Reply {
 		r.Error = err.Error()
 	}
 	r.Config = u.config
+	r.Update, _ = m.update.Load().(string)
 	r.Status = make(map[string]account.Status)
 	for id, s := range u.sessions {
 		st := s.Status()

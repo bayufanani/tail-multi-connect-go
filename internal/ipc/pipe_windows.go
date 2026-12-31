@@ -37,6 +37,7 @@ type Reply struct {
 	Status       map[string]account.Status
 	Added, Error string
 	NeedImport   bool
+	Update       string `json:",omitempty"`
 }
 
 func write(w io.Writer, v any) error {

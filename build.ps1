@@ -32,7 +32,10 @@ try {
 go build -trimpath -ldflags '-H=windowsgui' -o (Join-Path $OutputDirectory 'TailMultiConnect.exe') ./cmd/tail-multi-connect
 if ($LASTEXITCODE) { throw 'Go build failed' }
 
-go build -trimpath -tags ts_omit_logtail -o (Join-Path $OutputDirectory 'TailMultiConnectService.exe') ./cmd/tail-multi-connect-service
+$define = Select-String -Path installer.iss -Pattern '^#define ReleaseVersion "(\d+\.\d+\.\d+)"$'
+if (!$define) { throw 'Missing ReleaseVersion in installer.iss' }
+$version = $define.Matches[0].Groups[1].Value
+go build -trimpath -tags ts_omit_logtail -ldflags "-X main.releaseVersion=v$version" -o (Join-Path $OutputDirectory 'TailMultiConnectService.exe') ./cmd/tail-multi-connect-service
 if ($LASTEXITCODE) { throw 'Service build failed' }
 Copy-Item install.ps1,uninstall.ps1 -Destination $OutputDirectory
 

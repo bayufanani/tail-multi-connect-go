@@ -6,6 +6,8 @@ Klien Windows amd64 dan arm64 untuk memakai beberapa akun Tailscale dan Headscal
 
 Unduh installer dari [GitHub Releases](https://github.com/bayufanani/tail-multi-connect-go/releases/latest).
 
+Service yang dibangun dengan `build.ps1` memeriksa rilis stabil terbaru di `api.github.com` saat mulai dan setiap 24 jam. Jika gagal, service mencoba lagi satu jam kemudian. Pemeriksaan hanya meminta metadata rilis publik tanpa mengirim data akun. Bila versi lebih baru tersedia, aplikasi menampilkan **Update available** di menu tray. Klik untuk membuka GitHub Releases, unduh installer sesuai arsitektur, lalu ikuti langkah update di bawah. Instalasi tetap manual.
+
 Kirim **satu file** `TailMultiConnect-Setup-1.0.0-x64.exe` untuk Windows Intel/AMD 64-bit atau `TailMultiConnect-Setup-1.0.0-arm64.exe` untuk Windows ARM64. Cek **Settings → System → About → System type**. Installer berisi GUI, service, Wintun dan lisensinya. Paket belum ditandatangani; cocokkan SHA-256 dengan pengirim sebelum menjalankan.
 
 1. Untuk update, pilih **Quit** dari tray di semua sesi Windows. Koneksi akan terputus sementara.
