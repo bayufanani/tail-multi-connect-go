@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 	"tailscale.com/ipn"
 )
 
@@ -24,7 +24,7 @@ func (m *manager) migrate(root string, l *ipc.Legacy) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	cfg := account.Config{Theme: l.Config.Theme}
+	cfg := profile.Config{Theme: l.Config.Theme}
 	if cfg.Theme != "dark" && cfg.Theme != "light" {
 		cfg.Theme = "system"
 	}
@@ -34,7 +34,7 @@ func (m *manager) migrate(root string, l *ipc.Legacy) error {
 			return invalid
 		}
 		seen[old.ID] = true
-		a, err := account.New(old.Name, old.ControlURL)
+		a, err := profile.New(old.Name, old.ControlURL)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
-	"tail-multi-connect-go/internal/account"
+	"tail-multi-connect-go/internal/profile"
 )
 
 type view struct {
@@ -26,7 +26,7 @@ type view struct {
 	opened, notified, themeStart                   time.Time
 	search, name, server, key                      widget.Editor
 	list, sidebar                                  layout.List
-	device                                         account.Device
+	device                                         profile.Device
 	menuY                                          int
 }
 
@@ -83,7 +83,7 @@ func (c *client) draw(g C) {
 		body = g.Disabled()
 	}
 	rect(g, 0, 0, w+1, h+1, 0, c.bg)
-	states := make([]account.Status, len(c.config.Accounts))
+	states := make([]profile.Status, len(c.config.Accounts))
 	total, connected := 0, 0
 	for i, a := range c.config.Accounts {
 		states[i] = c.status(a.ID)
@@ -114,13 +114,13 @@ func (c *client) draw(g C) {
 		}
 	}
 }
-func provider(a account.Account) string {
+func provider(a profile.Account) string {
 	if a.ControlURL == "" {
 		return "Tailscale"
 	}
 	return "Headscale"
 }
-func (c *client) drawSidebar(g C, h int, st []account.Status, total int) {
+func (c *client) drawSidebar(g C, h int, st []profile.Status, total int) {
 	rect(g, 0, 0, sideWidth, h+1, 0, c.side)
 	rect(g, sideWidth-1, 0, 1, h, 0, c.line)
 	rect(g, 19, 24, 34, 34, 11, rgb(0x2563eb))
@@ -178,7 +178,7 @@ type row struct {
 	group  string
 	count  int
 	id     string
-	device account.Device
+	device profile.Device
 }
 
 func (c *client) themeHint() string {
@@ -192,7 +192,7 @@ func (c *client) themeHint() string {
 	return "Change theme · Current: " + active
 }
 
-func (c *client) content(g C, w, h int, states []account.Status, connected int) {
+func (c *client) content(g C, w, h int, states []profile.Status, connected int) {
 	mode := c.config.Theme
 	if c.btn(g, "theme", c.themeHint(), mode, w-36, 24, 36, c.side, c.fg) {
 		next := c.config

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"gioui.org/io/system"
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 )
 
 func (c *client) send(q ipc.Request) {
@@ -108,7 +108,7 @@ func (c *client) apply(r ipc.Reply) {
 		c.releaseItem.SetTitle(label)
 	}
 	contains := func(id string) bool {
-		return slices.ContainsFunc(c.config.Accounts, func(a account.Account) bool { return a.ID == id })
+		return slices.ContainsFunc(c.config.Accounts, func(a profile.Account) bool { return a.ID == id })
 	}
 	for id, row := range c.trayRows {
 		if !contains(id) {
@@ -128,14 +128,14 @@ func (c *client) apply(r ipc.Reply) {
 	}
 }
 
-func (c *client) status(id string) account.Status {
+func (c *client) status(id string) profile.Status {
 	if c.problem != "" {
-		return account.Status{State: "Unavailable"}
+		return profile.Status{State: "Unavailable"}
 	}
 	if s, ok := c.states[id]; ok {
 		return s
 	}
-	return account.Status{State: "Disconnected"}
+	return profile.Status{State: "Disconnected"}
 }
 
 func (c *client) toggle(i int, key string) {

@@ -7,11 +7,12 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.zx2c4.com/wireguard/windows/tunnel/winipcfg"
 	"net/netip"
+	"tail-multi-connect-go/internal/profile"
 )
 
 // tsnet sets the default Wintun GUID to the one used by the official Windows client.
 func adapterGUID(id string) (windows.GUID, error) {
-	if !validID.MatchString(id) {
+	if !profile.ValidID(id) {
 		return windows.GUID{}, errors.New("invalid account ID")
 	}
 	return windows.GUIDFromString(fmt.Sprintf("{%s-%s-%s-%s-%s}", id[:8], id[8:12], id[12:16], id[16:20], id[20:]))

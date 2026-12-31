@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 	"tailscale.com/net/tstun"
 	"tailscale.com/tsnet"
 	"tailscale.com/tstest/integration"
@@ -19,9 +19,9 @@ import (
 
 func TestMigrationRollback(t *testing.T) {
 	m := manager{root: t.TempDir()}
-	a, _ := account.New("Home", "")
+	a, _ := profile.New("Home", "")
 	a.Enabled = false
-	legacy := &ipc.Legacy{Config: account.Config{Theme: "dark", Accounts: []account.Account{a}}, State: map[string][]byte{a.ID: {0}}}
+	legacy := &ipc.Legacy{Config: profile.Config{Theme: "dark", Accounts: []profile.Account{a}}, State: map[string][]byte{a.ID: {0}}}
 	root := filepath.Join(m.root, "user")
 	if m.migrate(root, legacy) == nil {
 		t.Fatal("invalid store accepted")
@@ -33,7 +33,7 @@ func TestMigrationRollback(t *testing.T) {
 	if err := m.migrate(root, legacy); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := account.Load(root)
+	cfg, err := profile.Load(root)
 	if err != nil || cfg.Theme != "dark" || len(cfg.Accounts) != 1 || cfg.Accounts[0].Name != a.Name || cfg.Accounts[0].Enabled || cfg.Accounts[0].ID == a.ID {
 		t.Fatal("migration failed")
 	}

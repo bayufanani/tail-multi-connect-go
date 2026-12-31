@@ -13,6 +13,7 @@ import (
 
 	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 )
 
 type manager struct {
@@ -27,9 +28,9 @@ type user struct {
 	revision, update string
 	dns              uint64
 	root             string
-	config           account.Config
+	config           profile.Config
 	sessions         map[string]*account.Session
-	connect          func(account.Account, string, string, func()) *account.Session
+	connect          func(profile.Account, string, string, func()) *account.Session
 }
 
 // Restore only canonical user directories from the service-owned data folder.
@@ -53,7 +54,7 @@ func (m *manager) restore() error {
 
 // Scope account IDs to the OS-authenticated user.
 func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
-	v, _ := m.users.LoadOrStore(userID, &user{root: filepath.Join(m.root, userID), connect: account.Account.Connect})
+	v, _ := m.users.LoadOrStore(userID, &user{root: filepath.Join(m.root, userID), connect: account.Connect})
 	u := v.(*user)
 	u.Lock()
 	defer u.Unlock()
@@ -62,7 +63,7 @@ func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
 		if r, ok := m.prepare(u.root, &q); !ok {
 			return r
 		}
-		cfg, err := account.Load(u.root)
+		cfg, err := profile.Load(u.root)
 		if err != nil {
 			return ipc.Reply{Error: "Cannot read service account configuration."}
 		}
@@ -90,20 +91,20 @@ func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
 	}
 	r.Config = u.config
 	r.Update = update
-	r.Status = make(map[string]account.Status)
+	r.Status = make(map[string]profile.Status)
 	for id, s := range u.sessions {
 		st := s.Status()
 		st.Active = !s.Finished()
 		st.Devices = slices.Clone(st.Devices)
 		for i, d := range st.Devices {
-			st.Devices[i].Duplicate = d.NameConflict()
+			st.Devices[i].Duplicate = account.NameConflict(d)
 		}
 		r.Status[id] = st
 	}
 	return r
 }
 
-func (u *user) start(a account.Account, key string) {
+func (u *user) start(a profile.Account, key string) {
 	if s := u.sessions[a.ID]; s == nil || s.Finished() {
 		u.sessions[a.ID] = u.connect(a, u.root, key, func() { u.dirty.Store(true) })
 	}
@@ -139,7 +140,7 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 	}
 	next := u.config
 	next.Accounts = slices.Clone(next.Accounts)
-	i := slices.IndexFunc(next.Accounts, func(a account.Account) bool { return a.ID == q.ID })
+	i := slices.IndexFunc(next.Accounts, func(a profile.Account) bool { return a.ID == q.ID })
 	if q.Op == "add" || q.Op == "rename" {
 		q.Name = strings.TrimSpace(q.Name)
 		for j, a := range next.Accounts {
@@ -148,7 +149,7 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 			}
 		}
 	}
-	var a account.Account
+	var a profile.Account
 	switch q.Op {
 	case "open":
 		for _, a := range next.Accounts {
@@ -170,7 +171,7 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 			return errors.New("Account limit reached")
 		}
 		var err error
-		a, err = account.New(q.Name, q.Server)
+		a, err = profile.New(q.Name, q.Server)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
-	"tail-multi-connect-go/internal/account"
+	"tail-multi-connect-go/internal/profile"
 	"time"
 )
 
@@ -21,13 +21,13 @@ type Request struct {
 	Legacy                           *Legacy `json:",omitempty"`
 }
 type Legacy struct {
-	Config account.Config
+	Config profile.Config
 	State  map[string][]byte
 }
 type Reply struct {
 	Revision     string `json:",omitempty"`
-	Config       account.Config
-	Status       map[string]account.Status
+	Config       profile.Config
+	Status       map[string]profile.Status
 	Added, Error string
 	NeedImport   bool
 	Update       string `json:",omitempty"`

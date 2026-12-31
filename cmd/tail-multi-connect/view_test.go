@@ -11,8 +11,8 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget/material"
 	"image"
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 	"testing"
 	"time"
 )
@@ -20,12 +20,12 @@ import (
 func TestWindowActions(t *testing.T) {
 	c := client{requests: make(chan ipc.Request, 1), window: new(app.Window)}
 	c.th = material.NewTheme()
-	a, err := account.New("Office", "")
+	a, err := profile.New("Office", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.Enabled = false
-	c.config = account.Config{Theme: "system", Accounts: []account.Account{a}}
+	c.config = profile.Config{Theme: "system", Accounts: []profile.Account{a}}
 	var router input.Router
 	var ops op.Ops
 	frame := func() {
@@ -102,7 +102,7 @@ func TestWindowActions(t *testing.T) {
 	if c.modal != "" {
 		t.Fatal("outside dismissal")
 	}
-	c.device = account.Device{Name: "device", IPv4: "100.64.1.1"}
+	c.device = profile.Device{Name: "device", IPv4: "100.64.1.1"}
 	c.modal = "copy"
 	c.menuY = 210
 	frame()
@@ -134,7 +134,7 @@ func TestServiceReconnect(t *testing.T) {
 			calls++
 			switch calls {
 			case 1, 2, 3:
-				return ipc.Reply{Revision: "same", Config: account.Config{Theme: "dark"}}, nil
+				return ipc.Reply{Revision: "same", Config: profile.Config{Theme: "dark"}}, nil
 			case 4:
 				return ipc.Reply{}, errors.New("stopped")
 			case 5:
@@ -143,7 +143,7 @@ func TestServiceReconnect(t *testing.T) {
 				}
 				fallthrough
 			default:
-				return ipc.Reply{Config: account.Config{Theme: "light"}, Status: map[string]account.Status{"a": {Active: true, State: "Connected"}}}, nil
+				return ipc.Reply{Config: profile.Config{Theme: "light"}, Status: map[string]profile.Status{"a": {Active: true, State: "Connected"}}}, nil
 			}
 		})
 	}()

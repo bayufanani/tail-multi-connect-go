@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"tail-multi-connect-go/internal/profile"
 
 	"github.com/tailscale/netlink"
 	"github.com/tailscale/wireguard-go/tun"
@@ -19,7 +20,7 @@ type adapter struct {
 }
 
 func openAdapter(id string) (tun.Device, *adapter, func(), error) {
-	if !validID.MatchString(id) {
+	if !profile.ValidID(id) {
 		return nil, nil, nil, errors.New("invalid account ID")
 	}
 	// Let the kernel allocate a fresh interface, never attach to an existing TUN.

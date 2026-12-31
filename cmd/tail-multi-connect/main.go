@@ -15,8 +15,8 @@ import (
 	"gioui.org/widget/material"
 	"github.com/energye/systray"
 
-	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 )
 
 const title = "Tail Multi Connect"
@@ -26,8 +26,8 @@ type client struct {
 	problem     string
 	exiting     bool
 	requests    chan ipc.Request
-	config      account.Config
-	states      map[string]account.Status
+	config      profile.Config
+	states      map[string]profile.Status
 	tasks       chan func()
 	quitting    atomic.Bool
 	startupItem *systray.MenuItem
@@ -207,7 +207,7 @@ func (c *client) saveAccount(idx int) error {
 			return errors.New("Enter your Headscale server URL")
 		}
 	}
-	a, err := account.New(name, server)
+	a, err := profile.New(name, server)
 	if err != nil {
 		return err
 	}

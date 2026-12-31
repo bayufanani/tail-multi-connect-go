@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"tail-multi-connect-go/internal/profile"
 )
 
 type records map[string][]netip.Addr
@@ -31,7 +32,7 @@ func validName(name string) bool {
 	return label.MatchString(name) && name != "localhost" && name != "wpad" && name != "isatap"
 }
 
-func peerRecords(devices []Device, routes map[netip.Addr]bool, domain string) records {
+func peerRecords(devices []profile.Device, routes map[netip.Addr]bool, domain string) records {
 	domain = strings.ToLower(strings.TrimSuffix(domain, "."))
 	hosts := records{}
 	for _, d := range devices {
@@ -83,7 +84,7 @@ func (d *shortDNS) publish() {
 // DNSRevision tracks name conflicts across all users.
 func DNSRevision() uint64 { return names.revision.Load() }
 
-func (dev Device) NameConflict() bool {
+func NameConflict(dev profile.Device) bool {
 	hosts := names.hosts.Load()
 	if dev.Self || hosts == nil {
 		return false

@@ -1,4 +1,4 @@
-package account
+package profile
 
 import (
 	"crypto/rand"
@@ -38,8 +38,10 @@ func New(name, server string) (Account, error) {
 
 var validID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
+func ValidID(id string) bool { return validID.MatchString(id) }
+
 func (a Account) Validate() error {
-	if !validID.MatchString(a.ID) {
+	if !ValidID(a.ID) {
 		return errors.New("Invalid account ID")
 	}
 	if strings.ContainsAny(a.Name, "\x00\r\n") || strings.TrimSpace(a.Name) == "" {

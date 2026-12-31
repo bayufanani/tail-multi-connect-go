@@ -10,6 +10,7 @@ import (
 
 	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
+	"tail-multi-connect-go/internal/profile"
 )
 
 func TestLifecycle(t *testing.T) {
@@ -17,9 +18,9 @@ func TestLifecycle(t *testing.T) {
 	var starts atomic.Int32
 	attach := func(m *manager, sid string) {
 		u := &user{root: filepath.Join(root, sid)}
-		u.connect = func(a account.Account, root, key string, refresh func()) *account.Session {
+		u.connect = func(a profile.Account, root, key string, refresh func()) *account.Session {
 			starts.Add(1)
-			return account.StartSession(key, refresh, func(ctx context.Context, _ func(account.Status)) error { <-ctx.Done(); return nil })
+			return account.StartSession(key, refresh, func(ctx context.Context, _ func(profile.Status)) error { <-ctx.Done(); return nil })
 		}
 		m.users.Store(sid, u)
 	}
@@ -97,7 +98,7 @@ func TestShutdownWaitsForCleanup(t *testing.T) {
 	m := manager{root: t.TempDir()}
 	released := make(chan struct{})
 	cancelled := make(chan struct{})
-	s := account.StartSession("", func() {}, func(ctx context.Context, _ func(account.Status)) error {
+	s := account.StartSession("", func() {}, func(ctx context.Context, _ func(profile.Status)) error {
 		<-ctx.Done()
 		close(cancelled)
 		<-released
@@ -119,19 +120,19 @@ func TestShutdownWaitsForCleanup(t *testing.T) {
 	}
 }
 
-func idleUser(tb testing.TB, m *manager) func(account.Status) {
+func idleUser(tb testing.TB, m *manager) func(profile.Status) {
 	tb.Helper()
-	ready := make(chan func(account.Status))
+	ready := make(chan func(profile.Status))
 	u := &user{sessions: make(map[string]*account.Session)}
-	u.connect = func(_ account.Account, _, _ string, refresh func()) *account.Session {
-		return account.StartSession("", refresh, func(ctx context.Context, update func(account.Status)) error {
+	u.connect = func(_ profile.Account, _, _ string, refresh func()) *account.Session {
+		return account.StartSession("", refresh, func(ctx context.Context, update func(profile.Status)) error {
 			ready <- update
 			<-ctx.Done()
 			return nil
 		})
 	}
 	m.users.Store("test", u)
-	u.start(account.Account{ID: "a"}, "")
+	u.start(profile.Account{ID: "a"}, "")
 	tb.Cleanup(m.close)
 	return <-ready
 }
@@ -152,7 +153,7 @@ func TestStatusRevision(t *testing.T) {
 		}
 	}
 	check()
-	update(account.Status{State: "Connected"})
+	update(profile.Status{State: "Connected"})
 	check()
 	m.update.Store("v2")
 	check()
@@ -166,7 +167,7 @@ func TestStatusRevision(t *testing.T) {
 func BenchmarkStatus(b *testing.B) {
 	m := new(manager)
 	update := idleUser(b, m)
-	update(account.Status{Devices: make([]account.Device, 100)})
+	update(profile.Status{Devices: make([]profile.Device, 100)})
 	r := m.dispatch("test", ipc.Request{Op: "status", ID: ipc.StatusPrefix})
 	for _, id := range []string{"", ipc.StatusPrefix + r.Revision} {
 		name := "full"

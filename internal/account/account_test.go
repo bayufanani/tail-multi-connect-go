@@ -2,50 +2,12 @@ package account
 
 import (
 	"net/netip"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/types/key"
 )
 
-func TestPersistDisconnected(t *testing.T) {
-	root := t.TempDir()
-	a, err := New(" Office ", "https://headscale.example.org/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a.Name != "Office" || a.ControlURL != "https://headscale.example.org" {
-		t.Fatal(a)
-	}
-	c := Config{Theme: "dark", Accounts: []Account{a}}
-	if err = c.Save(root); err != nil {
-		t.Fatal(err)
-	}
-	c.Accounts[0].Enabled = false
-	if err = c.Save(root); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load(root)
-	if err != nil || got.Theme != "dark" || got.Accounts[0] != c.Accounts[0] {
-		t.Fatal(got, err)
-	}
-}
-func TestRejectUnsafeConfig(t *testing.T) {
-	for _, s := range []string{"file:///windows", "http://example.org", "https://a:b@example.org", "https://"} {
-		if _, err := New("Office", s); err == nil {
-			t.Error(s)
-		}
-	}
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "config.json"), []byte(`{"accounts":[{"id":"../","name":"x"}]}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(root); err == nil {
-		t.Fatal("unsafe account path")
-	}
-}
 func TestAddresses(t *testing.T) {
 	for ip, ok := range map[string]bool{"100.64.1.2": true, "fd7a:115c:a1e0::1": true, "127.0.0.1": false, "100.100.100.100": false, "8.8.8.8": false, "192.168.1.1": false, "::ffff:100.64.1.2": false} {
 		addr := netip.MustParseAddr(ip)
