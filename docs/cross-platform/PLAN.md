@@ -8,11 +8,17 @@ Status: **usulan**. Windows menjadi acuan perilaku. Dukungan Linux dan macOS bel
 |---|---|
 | Validasi | Buktikan dua adapter, resolusi nama pendek dan integrasi Gio dengan tray di tiap OS. Catat izin dan versi OS yang diuji. |
 | Kode bersama | Tes logika inti berjalan lintas OS. Paket Windows tetap bisa memakai akun lama. |
-| Linux | Di Ubuntu LTS amd64 dengan systemd dan systemd-resolved, aplikasi biasa bisa mengakses dua tailnet sekaligus. Tersedia paket uji `.deb`. |
+| Linux | Di Ubuntu LTS amd64 dengan systemd dan systemd-resolved, GUI dari `.AppImage` bisa mengelola dua tailnet sekaligus dan aplikasi biasa bisa mengakses keduanya. |
 | macOS | Di Apple Silicon, verifikasi fungsi yang sama dengan `.app`, daemon dan installer `.pkg` untuk distribusi langsung. |
 | Perluasan | Uji Linux arm64 dan macOS Intel secara terpisah. Pertahankan paket Windows amd64 dan arm64. |
 
-Target awal membatasi variasi desktop, resolver dan installer. Distro lain, `.rpm`, Mac App Store dan migrasi state antar-OS di luar tahap awal. Kendala macOS tidak menghalangi rilis Linux.
+Paket `.deb` dan `.rpm` ditunda sampai AppImage terverifikasi. Distro lain, Mac App Store dan migrasi state antar-OS di luar tahap awal. Kendala macOS tidak menghalangi rilis Linux.
+
+## Distribusi Linux: AppImage terlebih dahulu
+
+Distribusikan satu `.AppImage` per arsitektur. GUI berjalan sebagai pengguna biasa. Saat setup pertama, minta otorisasi administrator untuk memasang service dan unit systemd dari paket terverifikasi ke lokasi tetap yang hanya dapat ditulis root. Jangan jalankan seluruh AppImage sebagai root atau arahkan `ExecStart` ke mount sementara AppImage maupun berkas yang dapat diubah pengguna.
+
+Service harus bisa berjalan saat boot meski AppImage dipindahkan atau dihapus. Dokumentasikan cara memperbarui service bersama GUI, memperbaiki autostart setelah AppImage dipindahkan, serta menghapus service secara terpisah sambil mempertahankan data akun.
 
 ## Arsitektur
 

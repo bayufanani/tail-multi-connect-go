@@ -24,7 +24,7 @@
 - [ ] **L3** Buat TUN per akun dan terapkan rute `/32` dan `/128` via netlink. Uji perubahan peer, konflik dengan Tailscale resmi, rollback saat gagal dan disconnect satu akun.
 - [ ] **L4** Hubungkan resolver lokal ke systemd-resolved per interface. Ulangi V4, uji perubahan peer, restart resolver dan kondisi resolved tidak tersedia.
 - [ ] **L5** Implementasikan satu instance GUI, browser, tema, tray, aktivasi ulang dan autostart XDG opsional. Uji X11 dan Wayland sebagai pengguna biasa, termasuk desktop tanpa tray.
-- [ ] **L6** Buat `.deb` berisi GUI, launcher, ikon, service dan dependensi. Jalankan R1–R4 pada Ubuntu LTS amd64.
+- [ ] **L6** Bangun `.AppImage` berisi GUI, launcher, ikon, dependensi, service dan unit systemd. Verifikasi paket sebelum instalasi service ke lokasi tetap milik root. Uji peluncuran biasa, kebutuhan FUSE, setup awal, penolakan elevasi, serta restart service setelah AppImage dipindahkan atau dihapus. Jalankan R1–R4 pada Ubuntu LTS amd64.
 
 ## 4. macOS (setelah validasi macOS, C1–C5 dan kode Unix L1)
 
@@ -37,7 +37,7 @@
 ## 5. Pemeriksaan rilis per target
 
 - [ ] **R1 — CI:** build GUI dan service pada runner native, jalankan vet dan tes dengan server lokal serta simulasi jaringan. Sertakan versi untuk pemeriksaan update. Jangan ubah DNS sistem, rute adapter lain, firewall atau startup pengguna dalam tes otomatis.
-- [ ] **R2 — Manual, mesin terisolasi:** instal dengan elevasi, jalankan GUI biasa, sambungkan Tailscale dan Headscale bersamaan melalui browser dan auth key. Uji IPv4, IPv6 dan HTTP dengan nama pendek dari aplikasi lain. Periksa LAN, internet dan VPN lama tetap berfungsi.
+- [ ] **R2 — Manual, mesin terisolasi:** jalankan GUI sebagai pengguna biasa dan gunakan elevasi hanya untuk instalasi komponen sistem. Sambungkan Tailscale dan Headscale bersamaan melalui browser dan auth key. Uji IPv4, IPv6 dan HTTP dengan nama pendek dari aplikasi lain. Periksa LAN, internet dan VPN lama tetap berfungsi.
 - [ ] **R3 — Manual, dua pengguna:** uji rename, copy, filter, disconnect/reconnect tanpa login ulang selama state berlaku, hapus akun, crash GUI, Quit, restart service dan reboot. Pastikan sesi pengguna lain tidak terputus dan data akun tidak terlihat lintas pengguna.
 - [ ] **R4 — Distribusi:** uji upgrade, rollback, uninstall dan instal ulang. Pastikan data dipertahankan dan tidak ada rute, DNS, startup atau service yatim. Dokumentasikan versi OS, dependensi, instalasi dan batasan di README.
 - [ ] **R5 — Perluasan:** ulangi R1–R4 pada Linux arm64 dan macOS Intel bila toolchain mendukung. Verifikasi kembali Windows amd64 dan arm64 sebelum rilis bersama.
