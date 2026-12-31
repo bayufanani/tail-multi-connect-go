@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"tail-multi-connect-go/internal/ipc"
 	"time"
@@ -65,6 +66,11 @@ func (v *view) colors(g C, mode string) {
 const sideWidth = 228
 
 func (c *client) draw(g C) {
+	if runtime.GOOS == "linux" {
+		if ev, ok := g.Event(key.Filter{Name: "Q", Required: key.ModCtrl}); ok && ev.(key.Event).State == key.Press {
+			c.send(ipc.Request{Op: "disconnectAll"})
+		}
+	}
 	c.colors(g, c.config.Theme)
 	w, h := units(g, g.Constraints.Max.X), units(g, g.Constraints.Max.Y)
 	if c.modal != "" {

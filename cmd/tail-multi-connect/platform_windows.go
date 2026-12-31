@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"errors"
 	"gioui.org/app"
+	"gioui.org/io/system"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,3 +121,5 @@ func (h *nativeWindow) observe(e any) {
 	}
 }
 func (h nativeWindow) hide(_ *app.Window) { hide(uintptr(h)) }
+
+func raiseWindow(w *app.Window) { w.Perform(system.ActionRaise) }

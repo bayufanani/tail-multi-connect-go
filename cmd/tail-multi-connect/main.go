@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"gioui.org/app"
-	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
@@ -83,7 +82,7 @@ func main() {
 		systray.Quit()
 	}, func() {})
 }
-func (c *client) show()          { c.window.Perform(system.ActionRaise) }
+func (c *client) show()          { raiseWindow(c.window) }
 func (c *client) post(fn func()) { c.tasks <- fn; c.window.Invalidate() }
 func (c *client) setStartup(action string) {
 	if c.startupBusy {
