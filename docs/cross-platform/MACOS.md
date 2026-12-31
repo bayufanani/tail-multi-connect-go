@@ -12,7 +12,7 @@ go test ./...
 bash packaging/macos/build.sh
 ```
 
-[Workflow macOS](../../.github/workflows/macos.yml) juga menjalankan langkah ini pada pull request atau lewat `workflow_dispatch`. Build memeriksa kedua arsitektur dengan `lipo`, memvalidasi plist, lalu mengemas `Tail Multi Connect.app`, service dan LaunchDaemon ke `bin/TailMultiConnect-universal.pkg`. Checksum berada di sebelah paket.
+[Workflow macOS](../../.github/workflows/build.yml) menjalankan langkah ini pada pull request, push ke `main`, tag `v*`, atau lewat `workflow_dispatch`. Build memeriksa kedua arsitektur dengan `lipo`, memvalidasi plist, lalu mengemas `Tail Multi Connect.app`, service dan LaunchDaemon ke `bin/TailMultiConnect-universal.pkg`. Checksum berada di sebelah paket.
 
 Secara default aplikasi dan service menggunakan tanda tangan ad hoc, dan installer pengembangan belum ditandatangani. Untuk distribusi, gunakan identitas **Developer ID Application** di `APP_IDENTITY`, **Developer ID Installer** di `INSTALLER_IDENTITY`, dan profil Keychain `notarytool` di `NOTARY_PROFILE`. Build dengan tiga variabel tersebut menjalankan signing, notarization, stapling dan pemeriksaan Gatekeeper. Kredensial harus tersedia di Keychain mesin rilis. Jangan menonaktifkan Gatekeeper untuk membuka paket yang ditolak.
 

@@ -1,0 +1,112 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build x64 and ARM64 installers
+        env:
+          TMC_BUILD_NUMBER: ${{ github.ref_type != 'tag' && github.run_number || '' }}
+        run: |
+          foreach ($arch in 'amd64', 'arm64') {
+            $env:GOARCH = $arch
+            .\build.ps1 -Installer -OutputDirectory "bin\$arch"
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TailMultiConnect-${{ github.run_number }}
+          path: bin/*/TailMultiConnect-Setup-*.exe
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libxkbcommon-x11-dev libegl1-mesa-dev libgles2-mesa-dev libx11-xcb-dev libxcursor-dev libxfixes-dev libvulkan-dev squashfs-tools
+      - run: go vet ./...
+      - run: go test ./...
+      - run: bash packaging/linux/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TailMultiConnect-${{ runner.arch }}
+          path: bin/*.AppImage*
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: bash packaging/macos/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TailMultiConnect-macOS-development
+          path: bin/TailMultiConnect-universal.pkg*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: TailMultiConnect-*
+          merge-multiple: true
+      - name: Publish all packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          packages=(
+            "amd64/TailMultiConnect-Setup-$version-x64.exe"
+            "arm64/TailMultiConnect-Setup-$version-arm64.exe"
+            TailMultiConnect-x86_64.AppImage
+            TailMultiConnect-aarch64.AppImage
+            TailMultiConnect-universal.pkg
+          )
+          for package in "${packages[@]}"; do
+            test -s "$package" || { echo "Missing $package. Check ReleaseVersion in installer.iss and build artifacts."; exit 1; }
+          done
+          sha256sum "${packages[@]}" | sed 's| .*/|  |' > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "${packages[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tail Multi Connect $version" \
+            --notes "Verify downloads with SHA256SUMS.txt. Windows installers are unsigned and require administrator approval. Linux AppImages and the universal macOS package are experimental. The macOS package is unsigned and not notarized."

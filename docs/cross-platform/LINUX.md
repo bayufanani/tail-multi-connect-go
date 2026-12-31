@@ -26,7 +26,7 @@ Service berjalan sebagai root dengan capability terbatas. Hanya tambahkan penggu
 
 ## Build dan tes dari root repository
 
-Gunakan versi Go dari `go.mod`, GCC, pkg-config, curl, squashfs-tools dan paket pengembangan Ubuntu di [workflow Linux](../../.github/workflows/linux.yml). Build native menyertakan GUI, service, unit systemd, ikon dan pustaka XKB tambahan. Runtime AppImage diverifikasi terhadap SHA-256 yang dikunci di script. Jika runtime upstream berubah, gunakan `APPIMAGE_RUNTIME` untuk menunjuk salinan lokal yang cocok atau tinjau rilis baru sebelum memperbarui hash.
+Gunakan versi Go dari `go.mod`, GCC, pkg-config, curl, squashfs-tools dan paket pengembangan Ubuntu di [workflow Linux](../../.github/workflows/build.yml). Build native menyertakan GUI, service, unit systemd, ikon dan pustaka XKB tambahan. Runtime AppImage diverifikasi terhadap SHA-256 yang dikunci di script. Jika runtime upstream berubah, gunakan `APPIMAGE_RUNTIME` untuk menunjuk salinan lokal yang cocok atau tinjau rilis baru sebelum memperbarui hash.
 
 ```sh
 go vet ./...
