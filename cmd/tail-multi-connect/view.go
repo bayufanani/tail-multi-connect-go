@@ -96,6 +96,9 @@ func (c *client) draw(g C) {
 	area(body, sideWidth+28, 0, w-sideWidth-56, h, func(g C) { c.content(g, w-sideWidth-56, h, states, connected) })
 	if c.modal != "" {
 		c.dialog(g, w, h)
+	} else if c.buttons["theme"].Hovered() {
+		rect(g, w-310, 66, 282, 32, 7, c.fg)
+		c.label(g, w-298, 66, 258, 32, 13, c.themeHint(), c.bg, false)
 	}
 	if c.problem != "" {
 		c.label(g, sideWidth+28, h-55, w-sideWidth-56, 40, 13, c.problem, c.danger, true)
@@ -178,9 +181,20 @@ type row struct {
 	device account.Device
 }
 
+func (c *client) themeHint() string {
+	active := "Light"
+	if c.wasDark {
+		active = "Dark"
+	}
+	if c.config.Theme == "system" {
+		active = "System (" + active + ")"
+	}
+	return "Change theme · Current: " + active
+}
+
 func (c *client) content(g C, w, h int, states []account.Status, connected int) {
 	mode := c.config.Theme
-	if c.btn(g, "theme", "Theme: "+mode, mode, w-36, 24, 36, c.side, c.fg) {
+	if c.btn(g, "theme", c.themeHint(), mode, w-36, 24, 36, c.side, c.fg) {
 		next := c.config
 		next.Theme = map[string]string{"system": "dark", "dark": "light", "light": "system"}[mode]
 		c.send(ipc.Request{Op: "theme", Theme: next.Theme})

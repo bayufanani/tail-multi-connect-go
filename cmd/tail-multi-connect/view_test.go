@@ -71,6 +71,16 @@ func TestWindowActions(t *testing.T) {
 	if c.modal != "" || len(c.config.Accounts) != 1 {
 		t.Fatal("cancel removal")
 	}
+	router.Queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(892, 41)})
+	frame()
+	if !c.buttons["theme"].Hovered() || c.themeHint() != "Change theme · Current: System (Light)" {
+		t.Fatal("theme hover", c.themeHint())
+	}
+	c.dark = true
+	frame()
+	if c.themeHint() != "Change theme · Current: System (Dark)" {
+		t.Fatal(c.themeHint())
+	}
 	click(892, 41)
 	select {
 	case q := <-c.requests:
