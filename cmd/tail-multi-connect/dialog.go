@@ -22,7 +22,7 @@ func (c *client) dialog(g C, w, h int) {
 	width, height := 440, 382
 	switch c.modal {
 	case "copy":
-		width, height = 226, 148
+		width, height = 226, 192
 		shade = ink{}
 	case "remove":
 		height = 206
@@ -63,6 +63,7 @@ func (c *client) dialog(g C, w, h int) {
 func (c *client) copyMenu(g C) {
 	for i, opt := range []struct{ label, value string }{
 		{"Copy IPv4", c.device.IPv4}, {"Copy MagicDNS", c.device.DNS}, {"Copy IPv6", c.device.IPv6},
+		{"Copy Device Name", c.device.Name},
 	} {
 		item, col := g, c.fg
 		if opt.value == "" {

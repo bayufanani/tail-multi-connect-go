@@ -94,4 +94,10 @@ func TestWindowActions(t *testing.T) {
 	if c.modal != "" || c.notice != "IPv4 copied" {
 		t.Fatal("copy option", c.modal, c.notice)
 	}
+	c.modal = "copy"
+	frame()
+	click(765, 372)
+	if c.modal != "" || c.notice != "Device Name copied" {
+		t.Fatal("copy device name", c.modal, c.notice)
+	}
 }

@@ -14,7 +14,7 @@ Klien desktop Windows untuk membuka beberapa sesi Tailscale dan Headscale secara
 
 Pilih akun di sidebar, klik ikon pensil **Rename account**, ubah nama, lalu klik **Save**. Nama tampilan lokal berubah tanpa memutus sesi atau mengubah hostname di tailnet.
 
-- **All devices** mengelompokkan peer yang terlihat menurut akun. Pilih akun di sidebar untuk memfilter. Tombol `⋯` menyalin IPv4, FQDN MagicDNS, atau IPv6 yang tersedia. Indikator hijau mengikuti status online dari server, bukan hasil ping.
+- **All devices** mengelompokkan peer yang terlihat menurut akun. Pilih akun di sidebar untuk memfilter. Tombol `⋯` menyalin nama perangkat, IPv4, FQDN MagicDNS, atau IPv6 yang tersedia. Indikator hijau mengikuti status online dari server, bukan hasil ping.
 - **Disconnect** menutup sesi dan adapter. **Connect** menggunakan kembali state selama masih berlaku. Saat startup, akun dengan koneksi yang diaktifkan terakhir akan dicoba kembali.
 - Ikon tempat sampah membuka konfirmasi **Remove account**. Tindakan ini menghapus konfigurasi dan state lokal. Cabut akses node secara terpisah di server bila perlu.
 - Ikon kanan atas mengganti tema System → Dark → Light. System mengikuti pengaturan tema aplikasi Windows.
