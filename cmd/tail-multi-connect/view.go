@@ -317,7 +317,11 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 					ic = "all"
 				}
 				symbol(g, 27, 19, 20, ic, c.muted)
-				c.label(g, 60, 7, w-237, 23, 14, d.Name, c.fg, true)
+				suffix := ""
+				if d.Self {
+					suffix = " (This device)"
+				}
+				c.labelWithSuffix(g, 60, 7, w-237, 23, 14, d.Name, suffix, c.fg, true)
 				desc, col := d.DNS, c.muted
 				if duplicate := d.Duplicate; duplicate && d.Conflict {
 					desc, col = "Duplicate device name and address conflict", c.danger

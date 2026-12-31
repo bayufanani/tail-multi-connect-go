@@ -64,6 +64,15 @@ func TestDeviceList(t *testing.T) {
 	if len(d) != 2 || !d[0].Online || d[0].DNS != "server.example.ts.net" || !d[0].Conflict || d[0].IPv4 != ip.String() || d[1].Online {
 		t.Fatal(d)
 	}
+	local := netip.MustParseAddr("100.64.0.2")
+	s.Self = &ipnstate.PeerStatus{HostName: "desktop", Online: true, TailscaleIPs: []netip.Addr{local}}
+	d = devices(s, nil)
+	if len(d) != 3 || !d[0].Self || d[0].Name != "desktop" || d[0].IPv4 != local.String() || d[1].Self || d[2].Self {
+		t.Fatal(d)
+	}
+	if len(peerRecords(d[:1], nil, "")) != 0 {
+		t.Fatal("local device added to peer DNS")
+	}
 }
 
 func TestRouteConflict(t *testing.T) {

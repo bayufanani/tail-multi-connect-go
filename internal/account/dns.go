@@ -34,6 +34,9 @@ func peerRecords(devices []Device, routes map[netip.Addr]bool, domain string) re
 	domain = strings.ToLower(strings.TrimSuffix(domain, "."))
 	hosts := records{}
 	for _, d := range devices {
+		if d.Self {
+			continue
+		}
 		name := strings.ToLower(d.Name)
 		alias := ""
 		if domain != "" {
@@ -77,7 +80,7 @@ func (d *shortDNS) publish() {
 
 func (dev Device) NameConflict() bool {
 	hosts := names.hosts.Load()
-	if hosts == nil {
+	if dev.Self || hosts == nil {
 		return false
 	}
 	duplicate := func(name string) bool {

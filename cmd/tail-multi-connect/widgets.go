@@ -69,8 +69,14 @@ func symbol(g C, x, y, size int, id string, col ink) {
 	area(g, x, y, size, size, func(g C) { glyph[id].Layout(g, col) })
 }
 func (v *view) label(g C, x, y, w, h, size int, s string, col ink, bold bool) {
+	v.labelWithSuffix(g, x, y, w, h, size, s, "", col, bold)
+}
+func (v *view) labelWithSuffix(g C, x, y, w, h, size int, s, suffix string, col ink, bold bool) {
 	area(g, x, y, w, h, func(g C) {
-		l := material.Label(v.th, unit.Sp(size), s)
+		l := material.Label(v.th, unit.Sp(size), s+suffix)
+		if suffix != "" {
+			l.Truncator = "…" + suffix
+		}
 		l.Color = col
 		l.MaxLines = 1
 		if bold {

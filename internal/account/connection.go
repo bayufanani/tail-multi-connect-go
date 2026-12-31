@@ -18,8 +18,8 @@ import (
 )
 
 type Device struct {
-	Name, DNS, IPv4, IPv6, OS   string
-	Online, Conflict, Duplicate bool
+	Name, DNS, IPv4, IPv6, OS         string
+	Online, Conflict, Duplicate, Self bool
 }
 
 type Status struct {
@@ -195,9 +195,9 @@ func (a *adapter) sync(st *ipnstate.Status) (Status, error) {
 }
 
 func devices(st *ipnstate.Status, blocked map[netip.Addr]bool) []Device {
-	var result []Device
-	for _, p := range st.Peer {
-		d := Device{Name: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), OS: p.OS, Online: p.Online}
+	result := make([]Device, 0, len(st.Peer)+1)
+	add := func(p *ipnstate.PeerStatus) {
+		d := Device{Name: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), OS: p.OS, Online: p.Online, Self: p == st.Self}
 		if d.Name == "" {
 			d.Name = d.DNS
 		}
@@ -207,9 +207,15 @@ func devices(st *ipnstate.Status, blocked map[netip.Addr]bool) []Device {
 			} else if ip.Is6() {
 				d.IPv6 = ip.String()
 			}
-			d.Conflict = d.Conflict || blocked[ip]
+			d.Conflict = d.Conflict || (!d.Self && blocked[ip])
 		}
 		result = append(result, d)
+	}
+	if st.Self != nil {
+		add(st.Self)
+	}
+	for _, p := range st.Peer {
+		add(p)
 	}
 	slices.SortFunc(result, func(a, b Device) int {
 		if a.Online != b.Online {
