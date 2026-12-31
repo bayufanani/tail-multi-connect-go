@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+group=_tailmulticonnect
+base="/Library/Application Support/Tail Multi Connect"
+label=org.tailmulticonnect.service
+/usr/bin/dscl . -read /Groups/$group >/dev/null 2>&1 || /usr/sbin/dseditgroup -o create "$group"
+for dir in "$base" "$base/Data" "$base/run"; do
+  [ ! -L "$dir" ] || exit 1
+done
+/usr/bin/install -d -o root -g "$group" -m 0750 "$base" "$base/run"
+/usr/bin/install -d -o root -g wheel -m 0700 "$base/Data"
+/bin/launchctl bootstrap system "/Library/LaunchDaemons/$label.plist"

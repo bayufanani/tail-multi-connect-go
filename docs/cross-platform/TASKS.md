@@ -10,7 +10,7 @@
 - **V4, L4:** `2738552`. `resolvectl` pada D-Bus dan systemd-resolved privat berhasil me-resolve nama pendek dan FQDN setelah restart resolver. Saat resolver tidak tersedia, alamat IP tetap terpasang dan listener dibersihkan. Nama ganda diuji di unit test. Browser, perubahan jaringan dan domain publik masih perlu diuji.
 - **L1–L2:** `a2f8ab6`. UID terverifikasi, service palsu ditolak sebelum data dikirim, profil symlink ditolak. Di namespace terisolasi, klien biasa berhasil mengakses service dari paket, pengaturan bertahan setelah restart, SIGTERM menutup socket. Boot systemd nyata belum diuji.
 - **R1–R5:** `da01dcf`. Build dan tes lokal Linux amd64 berhasil. Unit lulus `systemd-analyze verify`; instalasi, rollback dan uninstall diuji di filesystem terisolasi dengan simulasi systemctl dan pengelolaan grup. Service arm64 hanya dikompilasi silang. Workflow GitHub Actions belum dijalankan.
-- **macOS:** belum tersedia mesin Apple dan SDK macOS. Uji kompilasi Darwin arm64 tanpa CGO gagal: integrasi utun, routing dan DNS Darwin belum tersedia, dan tray memerlukan CGO. Validasi V2–V4 pada Mac tetap menjadi prasyarat M1–M5.
+- **macOS, M1–M5 (eksperimental):** `6746198` dan `8efc4df`. Cross-build Darwin tanpa CGO untuk arm64 dan amd64 berhasil untuk service dan biner tes account, IPC, dan manager. Header Mach-O diperiksa untuk kedua arsitektur. Skrip installer lulus pemeriksaan sintaks dan plist konsisten. [Build native dan uji manual](MACOS.md) masih diperlukan: belum tersedia Mac, SDK, atau identitas rilis. CGO diperlukan untuk GUI dan aktivasi DNS. Checklist tetap terbuka sampai tes native selesai.
 
 ## 1. Validasi teknis
 

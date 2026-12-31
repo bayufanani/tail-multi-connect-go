@@ -1,6 +1,6 @@
 # Rencana lintas platform
 
-Status: **[AppImage Linux eksperimental](LINUX.md)**. Windows menjadi acuan perilaku. macOS menunggu validasi pada perangkat Apple. Lihat [checklist implementasi](TASKS.md).
+Status: **[AppImage Linux eksperimental](LINUX.md)**. Windows menjadi acuan perilaku. [Port macOS](MACOS.md) sudah diimplementasikan secara eksperimental dan menunggu validasi pada perangkat Apple. Lihat [checklist implementasi](TASKS.md).
 
 ## Urutan dan hasil yang dituju
 
