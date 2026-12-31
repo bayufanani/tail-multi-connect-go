@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"sync"
+
 	"time"
 
 	"github.com/tailscale/go-winio"
@@ -16,9 +16,7 @@ import (
 type service struct{}
 
 func main() {
-	for _, k := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CONTROL_URL", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE", "TSNET_FORCE_LOGIN"} {
-		os.Unsetenv(k)
-	}
+	clearCredentials()
 	if svc.Run("TailMultiConnect", service{}) != nil {
 		os.Exit(1)
 	}
@@ -47,22 +45,8 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, out chan<-
 	failed := make(chan struct{})
 	go func() {
 		defer close(done)
-		var workers sync.WaitGroup
-		defer workers.Wait()
-		slots := make(chan struct{}, 16)
-		for {
-			c, err := listener.Accept()
-			if err != nil {
-				close(failed)
-				return
-			}
-			select {
-			case slots <- struct{}{}:
-				workers.Go(func() { defer func() { <-slots }(); ipc.Serve(c, m.dispatch) })
-			default:
-				c.Close()
-			}
-		}
+		m.accept(listener)
+		close(failed)
 	}()
 	current := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPreShutdown}
 	out <- current

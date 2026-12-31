@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,4 +109,24 @@ func identity(data []byte, server string) ([]byte, error) {
 		}
 	}
 	return json.Marshal(dst)
+}
+
+func (m *manager) prepare(root string, q *ipc.Request) (ipc.Reply, bool) {
+	var r ipc.Reply
+	if _, err := os.Stat(root); errors.Is(err, os.ErrNotExist) {
+		if q.Op == "disconnectAll" {
+			return r, false
+		}
+		if q.Op == "open" || q.Op == "status" {
+			return ipc.Reply{NeedImport: true}, false
+		}
+		if q.Op != "import" || q.Legacy == nil {
+			return ipc.Reply{Error: invalid.Error()}, false
+		}
+		if err := m.migrate(root, q.Legacy); err != nil {
+			return ipc.Reply{Error: "Migration failed. Check the old account data and service storage."}, false
+		}
+		*q = ipc.Request{Op: "open"}
+	}
+	return r, true
 }

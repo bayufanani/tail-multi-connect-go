@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,20 +55,8 @@ func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
 	defer u.Unlock()
 	var r ipc.Reply
 	if u.sessions == nil {
-		if _, err := os.Stat(u.root); errors.Is(err, os.ErrNotExist) {
-			if q.Op == "disconnectAll" {
-				return r
-			}
-			if q.Op == "open" || q.Op == "status" {
-				return ipc.Reply{NeedImport: true}
-			}
-			if q.Op != "import" || q.Legacy == nil {
-				return ipc.Reply{Error: invalid.Error()}
-			}
-			if err := m.migrate(u.root, q.Legacy); err != nil {
-				return ipc.Reply{Error: "Migration failed. Check the old account data and service storage."}
-			}
-			q = ipc.Request{Op: "open"}
+		if r, ok := m.prepare(u.root, &q); !ok {
+			return r
 		}
 		cfg, err := account.Load(u.root)
 		if err != nil {
@@ -113,7 +102,7 @@ func (u *user) stopAll() {
 	clear(u.sessions)
 }
 
-// Called after the pipe workers have drained.
+// Called after the IPC workers have drained.
 func (m *manager) close() {
 	var wg sync.WaitGroup
 	m.users.Range(func(_, v any) bool { wg.Go(v.(*user).stopAll); return true })
@@ -210,4 +199,27 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 		}
 	}
 	return nil
+}
+
+func (m *manager) accept(l net.Listener) error {
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	slots := make(chan struct{}, 16)
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return err
+		}
+		select {
+		case slots <- struct{}{}:
+			workers.Go(func() { defer func() { <-slots }(); ipc.Serve(c, m.dispatch) })
+		default:
+			c.Close()
+		}
+	}
+}
+func clearCredentials() {
+	for _, k := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CONTROL_URL", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE", "TSNET_FORCE_LOGIN"} {
+		os.Unsetenv(k)
+	}
 }
