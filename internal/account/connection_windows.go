@@ -41,3 +41,5 @@ func openAdapter(id string) (tun.Device, *adapter, func(), error) {
 
 	return dev, &nic, func() { dev.Close(); windows.FreeLibrary(dll) }, nil
 }
+
+func (a *adapter) dnsID(id string) string { return id }

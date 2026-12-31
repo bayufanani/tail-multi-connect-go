@@ -118,7 +118,7 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 		}
 	}()
 	defer func() {
-		if err := names.update(a.ID, nil); err != nil {
+		if err := names.update(nic.dnsID(a.ID), nil); err != nil {
 			runErr = errors.Join(runErr, err)
 		}
 	}()
@@ -150,7 +150,7 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 			}
 			hosts = peerRecords(status.Devices, nic.routes, domain)
 		}
-		if err := names.update(a.ID, hosts); err != nil {
+		if err := names.update(nic.dnsID(a.ID), hosts); err != nil {
 			status.Message = strings.TrimSpace(status.Message + " " + err.Error())
 		}
 		update(status)
