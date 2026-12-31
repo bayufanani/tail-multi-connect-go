@@ -32,6 +32,8 @@ func (c *client) watch(ctx context.Context, call func(ipc.Request) (ipc.Reply, e
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	q := ipc.Request{Op: "open"}
+	var revision string
+	var offline bool
 
 	for {
 		r, err := call(q)
@@ -49,9 +51,14 @@ func (c *client) watch(ctx context.Context, call func(ipc.Request) (ipc.Reply, e
 			return
 		}
 		if err != nil {
-			c.post(func() { c.problem = unavailable; c.states = nil })
-		} else {
-
+			revision = ""
+			if !offline {
+				c.post(func() { c.problem = unavailable; c.states = nil })
+			}
+			offline = true
+		} else if r.Revision == "" || r.Revision != revision {
+			offline = false
+			revision = r.Revision
 			op := q.Op
 			c.post(func() {
 				c.apply(r)
@@ -78,7 +85,7 @@ func (c *client) watch(ctx context.Context, call func(ipc.Request) (ipc.Reply, e
 			return
 		case q = <-c.requests:
 		case <-tick.C:
-			q = ipc.Request{Op: "status"}
+			q = ipc.Request{Op: "status", ID: ipc.StatusPrefix + revision}
 		}
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 
 	"path/filepath"
 	"sync/atomic"
@@ -115,5 +116,73 @@ func TestShutdownWaitsForCleanup(t *testing.T) {
 	<-done
 	if !s.Finished() {
 		t.Fatal("session still active")
+	}
+}
+
+func idleUser(tb testing.TB, m *manager) func(account.Status) {
+	tb.Helper()
+	ready := make(chan func(account.Status))
+	u := &user{sessions: make(map[string]*account.Session)}
+	u.connect = func(_ account.Account, _, _ string, refresh func()) *account.Session {
+		return account.StartSession("", refresh, func(ctx context.Context, update func(account.Status)) error {
+			ready <- update
+			<-ctx.Done()
+			return nil
+		})
+	}
+	m.users.Store("test", u)
+	u.start(account.Account{ID: "a"}, "")
+	tb.Cleanup(m.close)
+	return <-ready
+}
+
+func TestStatusRevision(t *testing.T) {
+	m := new(manager)
+	update := idleUser(t, m)
+	q := ipc.Request{Op: "status", ID: ipc.StatusPrefix}
+	check := func() {
+		t.Helper()
+		r := m.dispatch("test", q)
+		if r.Revision == "" || r.Status == nil {
+			t.Fatal("missing snapshot")
+		}
+		q.ID = ipc.StatusPrefix + r.Revision
+		if next := m.dispatch("test", q); next.Status != nil || next.Revision != r.Revision {
+			t.Fatal("repeated snapshot")
+		}
+	}
+	check()
+	update(account.Status{State: "Connected"})
+	check()
+	m.update.Store("v2")
+	check()
+	m.dispatch("test", ipc.Request{Op: "disconnectAll"})
+	check()
+	if r := m.dispatch("test", ipc.Request{Op: "status"}); r.Revision != "" || r.Status == nil {
+		t.Fatal("legacy client")
+	}
+}
+
+func BenchmarkStatus(b *testing.B) {
+	m := new(manager)
+	update := idleUser(b, m)
+	update(account.Status{Devices: make([]account.Device, 100)})
+	r := m.dispatch("test", ipc.Request{Op: "status", ID: ipc.StatusPrefix})
+	for _, id := range []string{"", ipc.StatusPrefix + r.Revision} {
+		name := "full"
+		if id != "" {
+			name = "unchanged"
+		}
+		b.Run(name, func(b *testing.B) {
+			q := ipc.Request{Op: "status", ID: id}
+			b.ReportAllocs()
+			for b.Loop() {
+				data, err := json.Marshal(m.dispatch("test", q))
+				if err != nil {
+					b.Fatal(err)
+				}
+				b.ReportMetric(float64(len(data)), "bytes/reply")
+			}
+		})
 	}
 }

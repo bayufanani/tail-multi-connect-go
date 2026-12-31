@@ -133,10 +133,15 @@ func TestServiceReconnect(t *testing.T) {
 		c.watch(ctx, func(q ipc.Request) (ipc.Reply, error) {
 			calls++
 			switch calls {
-			case 1:
-				return ipc.Reply{Config: account.Config{Theme: "dark"}}, nil
-			case 2:
+			case 1, 2, 3:
+				return ipc.Reply{Revision: "same", Config: account.Config{Theme: "dark"}}, nil
+			case 4:
 				return ipc.Reply{}, errors.New("stopped")
+			case 5:
+				if q.ID != ipc.StatusPrefix {
+					t.Error("stale revision")
+				}
+				fallthrough
 			default:
 				return ipc.Reply{Config: account.Config{Theme: "light"}, Status: map[string]account.Status{"a": {Active: true, State: "Connected"}}}, nil
 			}

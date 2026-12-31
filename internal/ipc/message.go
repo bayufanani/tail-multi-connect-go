@@ -13,6 +13,9 @@ import (
 
 const MaxSize = 16 << 20
 
+// Status requests use ID to opt into conditional replies with older strict JSON decoders.
+const StatusPrefix = "status:"
+
 type Request struct {
 	Op, ID, Name, Server, Key, Theme string
 	Legacy                           *Legacy `json:",omitempty"`
@@ -22,6 +25,7 @@ type Legacy struct {
 	State  map[string][]byte
 }
 type Reply struct {
+	Revision     string `json:",omitempty"`
 	Config       account.Config
 	Status       map[string]account.Status
 	Added, Error string

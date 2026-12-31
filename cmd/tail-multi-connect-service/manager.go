@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"net"
 	"os"
@@ -22,10 +23,13 @@ type manager struct {
 
 type user struct {
 	sync.Mutex
-	root     string
-	config   account.Config
-	sessions map[string]*account.Session
-	connect  func(account.Account, string, string, func()) *account.Session
+	dirty            atomic.Bool
+	revision, update string
+	dns              uint64
+	root             string
+	config           account.Config
+	sessions         map[string]*account.Session
+	connect          func(account.Account, string, string, func()) *account.Session
 }
 
 // Restore only canonical user directories from the service-owned data folder.
@@ -71,8 +75,21 @@ func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
 	if err := u.apply(q, &r); err != nil {
 		r.Error = err.Error()
 	}
+	update, _ := m.update.Load().(string)
+	dns := account.DNSRevision()
+	// Consume notifications before reading sessions so concurrent changes survive.
+	if u.dirty.Swap(false) || q.Op != "status" || u.revision == "" || u.update != update || u.dns != dns {
+		u.revision = rand.Text()
+		u.update, u.dns = update, dns
+	}
+	if q.Op == "status" && strings.HasPrefix(q.ID, ipc.StatusPrefix) && r.Error == "" {
+		r.Revision = u.revision
+		if q.ID == ipc.StatusPrefix+u.revision {
+			return r
+		}
+	}
 	r.Config = u.config
-	r.Update, _ = m.update.Load().(string)
+	r.Update = update
 	r.Status = make(map[string]account.Status)
 	for id, s := range u.sessions {
 		st := s.Status()
@@ -88,7 +105,7 @@ func (m *manager) dispatch(userID string, q ipc.Request) ipc.Reply {
 
 func (u *user) start(a account.Account, key string) {
 	if s := u.sessions[a.ID]; s == nil || s.Finished() {
-		u.sessions[a.ID] = u.connect(a, u.root, key, func() {})
+		u.sessions[a.ID] = u.connect(a, u.root, key, func() { u.dirty.Store(true) })
 	}
 }
 
@@ -117,6 +134,9 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 	if len(q.Key) > 4096 || strings.ContainsAny(q.Key, "\x00\r\n") || strings.HasPrefix(strings.ToLower(q.Key), "file:") || len(q.Server) > 2048 || q.Legacy != nil {
 		return invalid
 	}
+	if q.Op == "status" {
+		return nil
+	}
 	next := u.config
 	next.Accounts = slices.Clone(next.Accounts)
 	i := slices.IndexFunc(next.Accounts, func(a account.Account) bool { return a.ID == q.ID })
@@ -130,8 +150,6 @@ func (u *user) apply(q ipc.Request, r *ipc.Reply) error {
 	}
 	var a account.Account
 	switch q.Op {
-	case "status":
-		return nil
 	case "open":
 		for _, a := range next.Accounts {
 			if a.Enabled {

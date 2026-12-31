@@ -18,6 +18,7 @@ const suffix = ".tmc.internal"
 var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 type shortDNS struct {
+	revision atomic.Uint64
 	mu       sync.Mutex
 	sessions map[string]records
 	hosts    atomic.Pointer[records]
@@ -76,7 +77,11 @@ func (d *shortDNS) publish() {
 		}
 	}
 	d.hosts.Store(&all)
+	d.revision.Add(1)
 }
+
+// DNSRevision tracks name conflicts across all users.
+func DNSRevision() uint64 { return names.revision.Load() }
 
 func (dev Device) NameConflict() bool {
 	hosts := names.hosts.Load()
