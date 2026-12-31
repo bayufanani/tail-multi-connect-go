@@ -21,11 +21,12 @@ import (
 )
 
 type Device struct {
-	Name, DNS, IPv4, IPv6, OS string
-	Online, Conflict          bool
+	Name, DNS, IPv4, IPv6, OS   string
+	Online, Conflict, Duplicate bool
 }
 
 type Status struct {
+	Active                      bool
 	State, Message, Login, User string
 	Devices                     []Device
 }
@@ -49,11 +50,15 @@ func (s *Session) Finished() bool {
 }
 
 func (a Account) Connect(root, key string, refresh func()) *Session {
+	return StartSession(key, refresh, func(ctx context.Context, update func(Status)) error { return a.run(ctx, root, key, update) })
+}
+
+func StartSession(key string, refresh func(), run func(context.Context, func(Status)) error) *Session {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Session{cancel: cancel, Done: make(chan struct{}), status: Status{State: "Connecting"}}
 	update := func(st Status) { s.mu.Lock(); s.status = st; s.mu.Unlock(); refresh() }
 	go func() {
-		err := a.run(ctx, root, key, update)
+		err := run(ctx, update)
 		st := Status{State: "Disconnected"}
 		if err != nil && (ctx.Err() == nil || errors.Is(err, errDNSPolicy)) {
 			st = Status{State: "Error", Message: err.Error()}
@@ -79,7 +84,7 @@ func adapterGUID(id string) (windows.GUID, error) {
 
 func (a Account) run(ctx context.Context, root, key string, update func(Status)) (runErr error) {
 	if !windows.GetCurrentProcessToken().IsElevated() {
-		return errors.New("Run Tail Multi Connect as administrator to use Wintun.")
+		return errors.New("Reinstall the Tail Multi Connect service to use Wintun.")
 	}
 	if err := os.MkdirAll(a.Dir(root), 0700); err != nil {
 		return err
@@ -100,7 +105,7 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 	defer dev.Close()
 	nic := adapter{id: winipcfg.LUID(dev.(*tun.NativeTun).LUID()), routes: make(map[netip.Addr]bool)}
 	name, _ := os.Hostname()
-	srv := &tsnet.Server{Dir: a.Dir(root), Hostname: name + "-tmc-" + a.ID[:5], ControlURL: a.ControlURL, AuthKey: key, Tun: dev, UserLogf: func(string, ...any) {}}
+	srv := &tsnet.Server{Dir: a.Dir(root), Hostname: name + "-tmc-" + a.ID[:5], ControlURL: a.ControlURL, AuthKey: key, Tun: dev, Logf: func(string, ...any) {}, UserLogf: func(string, ...any) {}}
 	if err := srv.Start(); err != nil {
 		return err
 	}

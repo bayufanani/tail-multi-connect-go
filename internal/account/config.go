@@ -42,7 +42,7 @@ func (a Account) Validate() error {
 	if !validID.MatchString(a.ID) {
 		return errors.New("Invalid account ID")
 	}
-	if strings.TrimSpace(a.Name) == "" {
+	if strings.ContainsAny(a.Name, "\x00\r\n") || strings.TrimSpace(a.Name) == "" {
 		return errors.New("Enter an account name")
 	}
 	if len(a.Name) > 80 {
