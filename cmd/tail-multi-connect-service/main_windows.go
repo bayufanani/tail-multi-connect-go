@@ -38,6 +38,10 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, out chan<-
 		return false, 5
 	}
 	m := manager{root: root}
+	if err := m.restore(); err != nil {
+		listener.Close()
+		return false, 1
+	}
 	done := make(chan struct{})
 	failed := make(chan struct{})
 	go func() {

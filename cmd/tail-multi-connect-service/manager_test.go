@@ -70,15 +70,29 @@ func TestLifecycle(t *testing.T) {
 	m.close()
 	m = &manager{root: root}
 	attach(m, first)
-	r = m.dispatch(first, ipc.Request{Op: "status"})
-	if !r.Status[a.Added].Active || starts.Load() != 3 {
-		t.Fatal("reconnect after restart")
+	attach(m, second)
+	if err := m.restore(); err != nil {
+		t.Fatal(err)
+	}
+	if starts.Load() != 4 {
+		t.Fatal("service did not start both users before GUI requests")
+	}
+	r = m.dispatch(first, ipc.Request{Op: "open"})
+	if !r.Status[a.Added].Active || !m.dispatch(second, ipc.Request{Op: "status"}).Status[b.Added].Active || starts.Load() != 4 {
+		t.Fatal("GUI should reuse restored sessions")
 	}
 	m.dispatch(first, ipc.Request{Op: "disconnect", ID: a.Added})
-	if m.dispatch(first, ipc.Request{Op: "open"}).Status[a.Added].Active {
-		t.Fatal("disconnect persisted incorrectly")
-	}
 	m.close()
+	m = &manager{root: root}
+	attach(m, first)
+	attach(m, second)
+	defer m.close()
+	if err := m.restore(); err != nil {
+		t.Fatal(err)
+	}
+	if starts.Load() != 5 || m.dispatch(first, ipc.Request{Op: "open"}).Status[a.Added].Active {
+		t.Fatal("disconnected account restarted")
+	}
 }
 
 func TestMigrationRollback(t *testing.T) {

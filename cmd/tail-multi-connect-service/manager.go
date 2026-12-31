@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"golang.org/x/sys/windows"
 	"tail-multi-connect-go/internal/account"
 	"tail-multi-connect-go/internal/ipc"
 )
@@ -25,7 +26,27 @@ type user struct {
 	connect  func(account.Account, string, string, func()) *account.Session
 }
 
-// SID is obtained only from the impersonation token. IDs are scoped to that SID.
+// Restore only canonical SID directories from the service-owned data folder.
+func (m *manager) restore() error {
+	entries, err := os.ReadDir(m.root)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		sid, err := windows.StringToSid(entry.Name())
+		if err != nil || sid.String() != entry.Name() {
+			continue
+		}
+		// A broken profile must not prevent other users from connecting.
+		m.dispatch(entry.Name(), ipc.Request{Op: "open"})
+	}
+	return nil
+}
+
+// IPC requests use the impersonation token. IDs are scoped to that SID.
 func (m *manager) dispatch(sid string, q ipc.Request) ipc.Reply {
 	v, _ := m.users.LoadOrStore(sid, &user{root: filepath.Join(m.root, sid), connect: account.Account.Connect})
 	u := v.(*user)
