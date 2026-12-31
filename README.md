@@ -2,7 +2,33 @@
 
 Klien Windows amd64 dan arm64 untuk memakai beberapa akun Tailscale dan Headscale bersamaan. `TailMultiConnect.exe` adalah GUI Gio untuk pengguna biasa. `TailMultiConnectService.exe` berjalan sebagai **LocalSystem** dengan nama service `TailMultiConnect` dan startup **Automatic**. Service memiliki sesi tsnet, Wintun, rute, DNS, serta state. Setiap koneksi aktif memakai satu server dan satu adapter.
 
-## Build dan instalasi
+## Installer Windows
+
+Kirim **satu file** `TailMultiConnect-Setup-1.0.0-x64.exe` untuk Windows Intel/AMD 64-bit atau `TailMultiConnect-Setup-1.0.0-arm64.exe` untuk Windows ARM64. Cek **Settings → System → About → System type**. Installer berisi GUI, service, Wintun dan lisensinya. Paket belum ditandatangani; cocokkan SHA-256 dengan pengirim sebelum menjalankan.
+
+1. Untuk update, pilih **Quit** dari tray di semua sesi Windows. Koneksi akan terputus sementara.
+2. Klik dua kali installer, setujui UAC, lalu pilih **Install**. Pintasan desktop opsional.
+3. Buka **Tail Multi Connect** dari Start Menu sebagai pengguna biasa. Pilih **Add account**.
+
+Untuk memperbarui, jalankan installer baru. Untuk menghapus, pilih **Quit** lalu gunakan **Settings → Apps → Installed apps → Tail Multi Connect → Uninstall**. Data akun tetap tersimpan dan akun aktif bisa terhubung kembali saat instalasi ulang.
+
+### Membuat installer
+
+Gunakan Inno Setup 6.5 atau lebih baru (ISCC.exe di lokasi standar atau PATH). Jalankan di PowerShell terpisah untuk setiap arsitektur:
+
+```powershell
+# x64
+$env:GOARCH='amd64'
+.\build.ps1 -Installer
+
+# ARM64
+$env:GOARCH='arm64'
+.\build.ps1 -Installer -OutputDirectory bin\arm64
+```
+
+Ambil `TailMultiConnect-Setup-*.exe` dari direktori keluaran yang dicetak. Jangan kirim seluruh folder `bin`. Untuk rilis baru, ubah `Version` di `installer.iss`.
+
+## Build dan instalasi manual
 
 1. Dari root jalankan `.\build.ps1` di PowerShell. Go dengan `GOTOOLCHAIN=auto` memilih versi dari `go.mod`. Build mengunduh Wintun 0.14.1 dari situs resmi, memeriksa SHA-256 dan arsitektur PE, serta menonaktifkan logtail pada service. Untuk cross-build gunakan `$env:GOARCH='arm64'` dan `.\build.ps1 -OutputDirectory bin\arm64` di sesi PowerShell terpisah.
 2. Gunakan paket tepercaya yang sesuai arsitektur Windows. Direktori keluaran default `bin\` berisi kedua EXE, `wintun.dll`, `Wintun-LICENSE.txt`, `install.ps1` dan `uninstall.ps1`. Jika file lama terkunci, build mencetak lokasi baru `bin\package-<waktu>`. Gunakan seluruh isi direktori itu.

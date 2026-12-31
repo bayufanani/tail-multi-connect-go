@@ -1,4 +1,4 @@
-param([string]$OutputDirectory = 'bin')
+param([string]$OutputDirectory = 'bin', [switch]$Installer)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $arch = go env GOARCH
@@ -46,3 +46,10 @@ foreach ($file in 'TailMultiConnect.exe','TailMultiConnectService.exe','wintun.d
     } finally { $reader.Dispose() }
 }
 Write-Host "Built $arch package in $((Resolve-Path $OutputDirectory).Path)"
+
+if ($Installer) {
+    $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    if (!(Test-Path -LiteralPath $compiler)) { $compiler = (Get-Command ISCC.exe).Source }
+    & $compiler /Q "/DPackage=$((Resolve-Path $OutputDirectory).Path)" "/DArch=$arch" installer.iss
+    if ($LASTEXITCODE) { throw 'Installer build failed' }
+}
