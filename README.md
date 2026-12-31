@@ -4,6 +4,8 @@ Klien Windows amd64 dan arm64 untuk memakai beberapa akun Tailscale dan Headscal
 
 ## Installer Windows
 
+Unduh installer dari [GitHub Releases](https://github.com/bayufanani/tail-multi-connect-go/releases/latest).
+
 Kirim **satu file** `TailMultiConnect-Setup-1.0.0-x64.exe` untuk Windows Intel/AMD 64-bit atau `TailMultiConnect-Setup-1.0.0-arm64.exe` untuk Windows ARM64. Cek **Settings → System → About → System type**. Installer berisi GUI, service, Wintun dan lisensinya. Paket belum ditandatangani; cocokkan SHA-256 dengan pengirim sebelum menjalankan.
 
 1. Untuk update, pilih **Quit** dari tray di semua sesi Windows. Koneksi akan terputus sementara.
@@ -42,7 +44,9 @@ Ambil `TailMultiConnect-Setup-*.exe` dari direktori keluaran yang dicetak. Janga
 
 Ubah `ReleaseVersion` di `installer.iss` secara manual saat menyiapkan rilis (misalnya `1.0.1` atau `1.1.0`). Build lokal menggunakan versi ini.
 
-Setiap pull request ke `main` dan push ke `main` (termasuk hasil merge) menjalankan `go vet`, `go test`, lalu membuat installer x64 dan ARM64. Workflow **Windows installer** menambahkan `github.run_number` sebagai angka keempat lewat `TMC_BUILD_NUMBER`, misalnya `1.0.0.42`. Menjalankan ulang run yang sama mempertahankan nomornya. Unduh kedua installer di **Actions → Windows installer → Artifacts**. Workflow tidak membuat commit, tag, atau GitHub Release.
+Setiap pull request ke `main` dan push ke `main` (termasuk hasil merge) menjalankan `go vet`, `go test`, lalu membuat installer x64 dan ARM64 untuk pengujian. Build ini memakai nomor run sebagai angka keempat, misalnya `1.0.0.42`, dan tersedia di **Actions → Windows installer → Artifacts**.
+
+Untuk menerbitkan rilis, beri tag pada commit `main` yang sudah diuji dengan versi yang sama persis seperti `ReleaseVersion`, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. Workflow menguji dan membangun ulang tanpa nomor run, lalu menerbitkan kedua installer dan `SHA256SUMS.txt` di GitHub Releases. Jika versi tag berbeda dari versi installer, publikasi gagal.
 
 ## Build dan instalasi manual
 
