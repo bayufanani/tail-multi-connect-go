@@ -55,7 +55,7 @@ func (a Account) Connect(root, key string, refresh func()) *Session {
 	go func() {
 		err := a.run(ctx, root, key, update)
 		st := Status{State: "Disconnected"}
-		if err != nil && ctx.Err() == nil {
+		if err != nil && (ctx.Err() == nil || errors.Is(err, errDNSPolicy)) {
 			st = Status{State: "Error", Message: err.Error()}
 			if key != "" {
 				st.Message = strings.ReplaceAll(st.Message, key, "[redacted]")
@@ -77,7 +77,7 @@ func adapterGUID(id string) (windows.GUID, error) {
 	return windows.GUIDFromString(fmt.Sprintf("{%s-%s-%s-%s-%s}", id[:8], id[8:12], id[12:16], id[16:20], id[20:]))
 }
 
-func (a Account) run(ctx context.Context, root, key string, update func(Status)) error {
+func (a Account) run(ctx context.Context, root, key string, update func(Status)) (runErr error) {
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Run Tail Multi Connect as administrator to use Wintun.")
 	}
@@ -133,6 +133,11 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 			}
 		}
 	}()
+	defer func() {
+		if err := names.update(a.ID, nil); err != nil {
+			runErr = errors.Join(runErr, err)
+		}
+	}()
 	// Recheck external route changes and addresses released by another account.
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
@@ -152,6 +157,17 @@ func (a Account) run(ctx context.Context, root, key string, update func(Status))
 		status, err := nic.sync(st)
 		if err != nil {
 			return err
+		}
+		var hosts records
+		if status.State == "Connected" {
+			domain := ""
+			if st.CurrentTailnet != nil {
+				domain = st.CurrentTailnet.MagicDNSSuffix
+			}
+			hosts = peerRecords(status.Devices, nic.routes, domain)
+		}
+		if err := names.update(a.ID, hosts); err != nil {
+			status.Message = strings.TrimSpace(status.Message + " " + err.Error())
 		}
 		update(status)
 	}

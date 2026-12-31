@@ -313,7 +313,11 @@ func (c *client) content(g C, w, h int, states []account.Status, connected int) 
 				symbol(g, 27, 19, 20, ic, c.muted)
 				c.label(g, 60, 7, w-237, 23, 14, d.Name, c.fg, true)
 				desc, col := d.DNS, c.muted
-				if d.Conflict {
+				if duplicate := d.NameConflict(); duplicate && d.Conflict {
+					desc, col = "Duplicate device name and address conflict", c.danger
+				} else if duplicate {
+					desc, col = "Duplicate device name — use IP", c.danger
+				} else if d.Conflict {
 					desc, col = "Address conflict or unsupported range", c.danger
 				}
 				c.label(g, 60, 29, w-237, 20, 12, desc, col, false)
